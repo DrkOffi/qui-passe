@@ -5,7 +5,7 @@
 const { $, S, SC, lire, garder, note } = Jeu;
 const PAR_1000 = 100;
 const RAYONS = {
-  forme: { nom: 'Véhicules', objets: [['citadine', 'Citadine', 0], ['trottinette', 'Trottinette', 1500], ['scooter', 'Scooter', 2000], ['sport', 'Sportive', 10000], ['moto', 'Moto', 4000], ['cabriolet', 'Cabriolet', 5000], ['pickup', 'Pick-up', 6000], ['van', 'Van', 7000], ['camion', 'Camion', 8000], ['bus', 'Bus', 9000]] },
+  forme: { nom: 'Véhicules', objets: [['citadine', 'Citadine', 0], ['trottinette', 'Trottinette', 1500], ['scooter', 'Scooter', 2000], ['traineau', 'Traîneau', 1000], ['sport', 'Sportive', 10000], ['moto', 'Moto', 4000], ['cabriolet', 'Cabriolet', 5000], ['pickup', 'Pick-up', 6000], ['van', 'Van', 7000], ['camion', 'Camion', 8000], ['bus', 'Bus', 9000]] },
   couleur: { nom: 'Couleurs', objets: [['#2f7df6', 'Bleu', 0], ['#e02424', 'Rouge', 3000], ['#ff7a1a', 'Orange', 3000], ['#ff5fa8', 'Rose', 3000], ['#14b8c4', 'Turquoise', 4000], ['#f1f5f9', 'Blanc', 5000], ['#232a3a', 'Noir', 5000], ['#d4a017', 'Or', 15000]] },
   tag: { nom: 'Tags', objets: [['aucun', 'Aucun', 0], ['bandes', 'Bandes', 4000], ['etoile', 'Étoile', 4000], ['coeur', 'Cœur', 4000], ['eclair', 'Éclair', 6000], ['damier', 'Damier', 8000], ['flammes', 'Flammes', 10000], ['graffiti', 'Graffiti', 12000]] },
   cligno: { nom: 'Clignotants', objets: [['rond', 'Ronds', 0], ['double', 'Doubles', 4000], ['fleche', 'Flèches', 4000], ['etoile', 'Étoiles', 6000], ['defilant', 'Défilants', 10000]] }

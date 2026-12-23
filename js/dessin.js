@@ -202,6 +202,10 @@ const teinter = (txt, deg) => deg ? txt.replace(/#([\da-f]{6})(?=[\da-f]{0,2}\b)
   const t = (d && (M === r ? (g - b) / d : M === g ? 2 + (b - r) / d : 4 + (r - g) / d)) * 60 + deg + 360;
   return '#' + [0, 8, 4].map(n => { const k = (n + t / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
 }) : txt;
+/* Édition de Noël (24/12/2026) : du 1er décembre au 6 janvier, à la date du téléphone. Seulement du décor : routes, lignes, panneaux, véhicules et trajets ne changent pas. */
+const noel = (jour = new Date()) => jour.getMonth() === 11 || jour.getMonth() === 0 && jour.getDate() <= 6;
+// Recouvre les couleurs d'un dessin d'une part de neige (bleutée la nuit).
+const neiger = (txt, part, sombre) => txt.replace(/#([\da-f]{6})(?=[\da-f]{0,2}\b)/gi, (_, h) => '#' + (sombre ? [104, 122, 166] : [240, 246, 252]).map((n, i) => Math.round(parseInt(h.slice(2 * i, 2 * i + 2), 16) * (1 - part) + n * part).toString(16).padStart(2, '0')).join(''));
 const rect = (x, y, w, h, c, plus = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${plus}/>`;
 const ligne = (x1, y1, x2, y2, w, tirets = '', plus = '', c = '#fff') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${tirets && `stroke-dasharray="${tirets}"`} ${plus}/>`;
 
@@ -256,7 +260,7 @@ function routes(s, e) {
   if (croix) for (const [a, b] of ['SE', 'EN', 'NW', 'WS']) if (bras.includes(a) && bras.includes(b)) h += tourne(BRAS[a], `<path d="M239 239 H254 A14 14 0 0 0 240 254 H239 Z" fill="${c}"/>`);
   if (s.arret) h += `<path d="M239 92 C258 94 275 104 275 126 V244 C275 260 244 268 239 268 Z" fill="${c}"/>` + trait('M242 146 l28 14 -28 14 28 14 -28 14 28 14 -28 14 28 14', '#facc15', 2.4);
   if (s.map === 'sortie') h += rect(258, 100, 400, 200, '#7d8492', 'rx="8"') + `<path d="M240 172 L260 178 V222 L240 228 Z" fill="#cfc8bb" stroke="#a8a195" stroke-width="1.5"/>` + [116, 146, 176, 224, 254, 284].map(y => ligne(312, y, 420, y, 2.4)).join('');
-  if (rond) h += `<circle cx="200" cy="200" r="86" fill="${c}"/><circle cx="200" cy="200" r="38" fill="${e.bord}" stroke="#fff" stroke-width="3"/><circle cx="200" cy="200" r="31" fill="${s.env === 'nuit' ? '#2c6b50' : e.nom ? e.bord : '#6fae5c'}"/>` + ilot(s);
+  if (rond) h += `<circle cx="200" cy="200" r="86" fill="${c}"/><circle cx="200" cy="200" r="38" fill="${e.bord}" stroke="#fff" stroke-width="3"/><circle cx="200" cy="200" r="31" fill="${s.noel && !e.nom ? '#f6fafd' : s.env === 'nuit' ? '#2c6b50' : e.nom ? e.bord : '#6fae5c'}"/>` + ilot(s);
   if (s.rails) for (const y of [171, 189, 211, 229]) h += ligne(PRES, y, LOIN, y, 4.5, '', '', '#2b303a') + ligne(PRES, y, LOIN, y, 2, '', '', '#c3cad5');
   if (s.piste) h += tourne(BRAS[s.piste], pisteCyclable());
   // Marquages
@@ -267,7 +271,7 @@ function routes(s, e) {
   if (s.obstacle) h += tourne(BRAS[s.obstacle], travaux());
   return h;
 }
-const ilot = s => ['ville', 'grandeville', 'nuit'].includes(s.env) || ENV[s.env].nom ? disque(200, 200, 15, '#e2e8f0') + disque(200, 200, 12, '#56c2ee') + disque(200, 200, 4, '#fff')
+const ilot = s => s.noel && !ENV[s.env].nom ? sapinDeNoel(200, 200, 28, 1) : ['ville', 'grandeville', 'nuit'].includes(s.env) || ENV[s.env].nom ? disque(200, 200, 15, '#e2e8f0') + disque(200, 200, 12, '#56c2ee') + disque(200, 200, 4, '#fff')
   : arbre(200, 200, 17, s.env === 'automne' ? ROUX[0] : undefined) + [0, 60, 120, 180, 240, 300].map(a => disque(200 + 24 * Math.cos(a / 57.3), 200 + 24 * Math.sin(a / 57.3), 3, a % 120 ? '#facc15' : '#f472b6')).join('');
 function travaux() {
   const cone = (x, y) => disque(x, y, 5, '#f97316') + disque(x, y, 2.6, '#fff') + disque(x, y, 1.2, '#f97316');
@@ -285,6 +289,14 @@ function arbre(x, y, r, t = ['#3f8f4b', '#56a95c', '#7cc474']) { return ombre(x,
 function sapin(x, y, r, neige) {
   const etoile = (k, c) => `<polygon points="${Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, q = r * k * (i % 2 ? .68 : 1); return (x + q * Math.cos(a)).toFixed(1) + ',' + (y + q * Math.sin(a)).toFixed(1); }).join(' ')}" fill="${c}"/>`;
   return ombre(x, y, r) + etoile(1, '#22604a') + etoile(.72, '#2f7d5d') + etoile(neige ? .52 : .4, neige ? '#fff' : '#48a17a');
+}
+// Boules et étoile ; `grand` : le sapin du rond-point, plus garni.
+const BOULES = ['#ff3b4e', '#ffd23f', '#38bdf8', '#f472b6'];
+function sapinDeNoel(x, y, r, grand) {
+  const boule = (i, n, k, q) => { const a = i * 2 * Math.PI / n + k; return disque(x + r * k * Math.cos(a), y + r * k * Math.sin(a), q, BOULES[i % 4]); };
+  const n = grand ? 12 : 7, q = grand ? 2.4 : Math.max(1.3, r * .13);
+  return sapin(x, y, r) + Array.from({ length: n }, (_, i) => boule(i, n, .74, q)).join('') + Array.from({ length: grand ? 7 : 4 }, (_, i) => boule(i, grand ? 7 : 4, .44, q)).join('')
+    + `<polygon points="${Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, k = r * (i % 2 ? .11 : .25); return (x + k * Math.cos(a)).toFixed(1) + ',' + (y + k * Math.sin(a)).toFixed(1); }).join(' ')}" fill="#ffe14d"/>`;
 }
 function palmier(x, y, r) { return ombre(x, y, r * .8) + [0, 51, 103, 154, 206, 257, 309].map(a => `<ellipse cx="${x + r * .55}" cy="${y}" rx="${r * .6}" ry="${r * .2}" fill="${a % 2 ? '#3fa05a' : '#2f8a4c'}" transform="rotate(${a} ${x} ${y})"/>`).join('') + disque(x, y, 3, '#8a5a34'); }
 function parasol(x, y, r, c) { return rect(x + r * .6, y - 6, 11, 22, c === '#ef4444' ? '#38bdf8' : '#fb7185', 'rx="2"') + ombre(x, y, r) + disque(x, y, r, '#fff') + [0, 90, 180, 270].map(a => `<path d="M${x} ${y} L${x + r} ${y} A${r} ${r} 0 0 1 ${x + r * .707} ${y + r * .707} Z" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`).join('') + disque(x, y, 1.8, '#475569'); }
@@ -413,6 +425,11 @@ function zonesPrises(s, g) {
 function decor(s, e) {
   const r = graine(s.id), z = zonesPrises(s, e.large), un = l => l[Math.floor(r() * l.length)];
   let fond = '', dessus = '';
+  // Noël : toits enneigés, arbres changés en sapins, un sur trois décoré.
+  const N = s.noel && !e.nom, sombre = s.env === 'nuit', blanc = sombre ? '#93a4cc' : '#f6fafd';
+  const plante = (x, y, q, t) => N ? r() < .34 ? sapinDeNoel(x, y, q) : sapin(x, y, q, true) : t === 1 ? sapin(x, y, q, true) : (s.env === 'montagne' ? sapin : arbre)(x, y, q, t);
+  const logis = (x, y, l, h, [a, b]) => maison(x, y, l, h, [N ? blanc : a, b]);
+  const tour = (x, y, l, h, ht, [a, b, c], q, jardin) => N ? immeuble(x, y, l, h, ht, [blanc, b, c], q, [sombre ? '#6f80aa' : '#e3edf6', '#22604a', '#cbd5e1']) : immeuble(x, y, l, h, ht, [a, b, c], q, jardin);
   // Essaie de poser un élément (demi-largeur w, demi-hauteur h) là où rien ne le gêne.
   const seme = (essais, w, h, dessine, pas = 1) => {
     for (let i = 0; i < essais; i++) {
@@ -424,9 +441,9 @@ function decor(s, e) {
   if (e.nom) { fond = teinter(futur(+s.env.slice(1), r, un, seme), s.teinte); dessus = teinter(dessus, s.teinte); }
   else if (s.env === 'ville') {
     fond += [[-70, -80], [70, -40], [330, 40], [330, 330], [70, 350], [70, 480], [330, 480], [330, -90]].map(([x, y]) => rect(x - 62, y - 55, 124, 110, '#a9cf8a', 'rx="12"')).join('');
-    seme(120, 28, 24, (x, y) => maison(x, y, 52, 42, un(TOITS)), 6);
-    seme(80, 19, 24, (x, y) => maison(x, y, 34, 42, un(TOITS)), 6);
-    seme(160, 10, 10, (x, y) => arbre(x, y, 10));
+    seme(120, 28, 24, (x, y) => logis(x, y, 52, 42, un(TOITS)), 6);
+    seme(80, 19, 24, (x, y) => logis(x, y, 34, 42, un(TOITS)), 6);
+    seme(160, 10, 10, (x, y) => plante(x, y, 10));
   } else if (s.env === 'campagne') {
     const champs = [['#efcf5e', '#dcb746'], ['#8fbb52', '#7dab43'], ['#b9a0e0', '#9b7fcf'], ['#c79a68', '#b38654'], ['#d7dd72', '#c4cb5c']], k = Math.floor(r() * 5);
     [[-200, -200, 236], [200, -200, 236], [-200, 40, 160], [200, 40, 160], [-200, 200, 196], [200, 200, 196], [-200, 400, 196], [200, 400, 196]].forEach(([x, y, ht], i) => {
@@ -434,30 +451,30 @@ function decor(s, e) {
       for (let j = 10; j < 394; j += 13) l += i % 2 ? `M${x + j} ${y + 8} V${y + ht - 8}` : j < ht - 8 ? `M${x + 8} ${y + j} H${x + 392}` : '';
       fond += rect(x + 4, y + 4, 392, ht - 8, a, 'rx="10"') + trait(l, b, 4);
     });
-    seme(8, 27, 24, (x, y) => maison(x, y, 50, 40, TOITS[0]));
-    seme(45, 14, 14, (x, y) => arbre(x, y, 13));
+    seme(8, 27, 24, (x, y) => logis(x, y, 50, 40, TOITS[0]));
+    seme(45, 14, 14, (x, y) => plante(x, y, 13));
     seme(12, 10, 8, (x, y) => ombre(x, y, 8) + disque(x, y, 8.5, '#e8b93f') + disque(x, y, 5.5, '#d39f27') + disque(x, y, 2.5, '#e8b93f'));
-    seme(40, 8, 8, (x, y) => arbre(x, y, 8, ['#4f8f3f', '#69ab52', '#8cc56d']));
+    seme(40, 8, 8, (x, y) => plante(x, y, 8, ['#4f8f3f', '#69ab52', '#8cc56d']));
   } else if (s.env === 'montagne') {
     for (let i = 0; i < 9; i++) fond += trait(`M${PRES} ${-160 + i * 90} Q-60 ${-215 + i * 90} 90 ${-160 + i * 90} T380 ${-165 + i * 90} T640 ${-160 + i * 90}`, i % 2 ? '#7fa58a' : '#a9c7a9', i % 2 ? 5 : 16);
     seme(26, 32, 28, (x, y) => rocher(x, y, 31, true));
-    seme(8, 24, 20, (x, y) => maison(x, y, 44, 36, ['#a8683f', '#8c5331']));
-    seme(170, 14, 14, (x, y) => sapin(x, y, 14));
-    seme(90, 9, 9, (x, y) => r() < .4 ? rocher(x, y, 8) : sapin(x, y, 9));
+    seme(8, 24, 20, (x, y) => logis(x, y, 44, 36, ['#a8683f', '#8c5331']));
+    seme(170, 14, 14, (x, y) => plante(x, y, 14));
+    seme(90, 9, 9, (x, y) => r() < .4 ? rocher(x, y, 8) : plante(x, y, 9));
   } else if (s.env === 'grandeville') {
     for (let x = -196; x < 600; x += 40) fond += ligne(x, PRES, x, LOIN, 1, '', '', '#a5aebb') + ligne(PRES, x, LOIN, x, 1, '', '', '#a5aebb');
-    seme(60, 32, 46, (x, y) => immeuble(x, y, 60, 50, 38, un(IMMEUBLES), r), 4);
+    seme(60, 32, 46, (x, y) => tour(x, y, 60, 50, 38, un(IMMEUBLES), r), 4);
     seme(20, 36, 28, (x, y) => parking(x, y, r), 4);
-    seme(90, 23, 31, (x, y) => immeuble(x, y, 42, 38, 20, un(IMMEUBLES), r), 4);
-    seme(120, 10, 10, (x, y) => rect(x - 9, y - 9, 18, 18, '#8f7a5f', 'rx="2"') + arbre(x, y, 9));
+    seme(90, 23, 31, (x, y) => tour(x, y, 42, 38, 20, un(IMMEUBLES), r), 4);
+    seme(120, 10, 10, (x, y) => rect(x - 9, y - 9, 18, 18, '#8f7a5f', 'rx="2"') + plante(x, y, 9));
   } else if (s.env === 'automne') {
     for (let i = 0; i < 26; i++) fond += `<ellipse cx="${Math.round(-60 + r() * 520)}" cy="${Math.round(-190 + r() * 780)}" rx="${30 + Math.round(r() * 40)}" ry="${16 + Math.round(r() * 18)}" fill="${un(['#c08d3f', '#dfb96c', '#b98544'])}" opacity=".6"/>`;
     for (let i = 0; i < 220; i++) fond += feuille(Math.round(-60 + r() * 520), Math.round(-190 + r() * 780), r);
     const buche = (x, y) => disque(x, y, 4.6, '#7a4d2b') + disque(x, y, 2.8, '#d9b17c');
-    seme(6, 26, 22, (x, y) => maison(x, y, 48, 38, ['#8a5a3a', '#6f452b']));
+    seme(6, 26, 22, (x, y) => logis(x, y, 48, 38, ['#8a5a3a', '#6f452b']));
     seme(9, 13, 9, (x, y) => ombre(x, y, 9) + buche(x - 7, y + 3) + buche(x, y + 3) + buche(x + 7, y + 3) + buche(x - 3.5, y - 4) + buche(x + 3.5, y - 4));
-    seme(70, 18, 18, (x, y) => arbre(x, y, 17, un(ROUX)));
-    seme(150, 12, 12, (x, y) => arbre(x, y, 11, un(ROUX)));
+    seme(70, 18, 18, (x, y) => plante(x, y, 17, un(ROUX)));
+    seme(150, 12, 12, (x, y) => plante(x, y, 11, un(ROUX)));
     seme(30, 7, 7, (x, y) => disque(x, y + 2, 2.4, '#f5ead8') + `<path d="M${x - 5} ${y} a5 5 0 0 1 10 0 z" fill="#c62f2f"/>` + disque(x - 2, y - 2, .9, '#fff') + disque(x + 2, y - 2, .9, '#fff'));
   } else if (s.env === 'nuit') {
     // Lampadaires au bord des trottoirs, là où il n'y a ni route, ni panneau, ni piéton.
@@ -465,27 +482,28 @@ function decor(s, e) {
     const libre = ([x, y]) => !z.some((q, i) => { const bord = i < z.routes ? -e.large : 5; return x > q[0] - bord && x < q[2] + bord && y > q[1] - bord && y < q[3] + bord; });
     for (const a of [148, 252]) for (const b of [-140, -40, 60, 340, 440, 540]) for (const p of [[a, b], [b, a]]) if (libre(p)) dessus += lampadaire(...p);
     const jardin = ['#24583f', '#17402f', '#5a6488'];
-    seme(60, 32, 42, (x, y) => immeuble(x, y, 60, 46, 34, un(IMMEUBLES_NUIT), r, jardin), 4);
-    seme(90, 23, 29, (x, y) => immeuble(x, y, 42, 36, 18, un(IMMEUBLES_NUIT), r, jardin), 4);
-    seme(120, 10, 10, (x, y) => arbre(x, y, 10, ['#17402f', '#205540', '#2c6b50']));
+    seme(60, 32, 42, (x, y) => tour(x, y, 60, 46, 34, un(IMMEUBLES_NUIT), r, jardin), 4);
+    seme(90, 23, 29, (x, y) => tour(x, y, 42, 36, 18, un(IMMEUBLES_NUIT), r, jardin), 4);
+    seme(120, 10, 10, (x, y) => plante(x, y, 10, ['#17402f', '#205540', '#2c6b50']));
   } else if (s.env === 'plage') {
     const cote = x => `M${PRES} ${PRES} H${x} q22 50 0 100 t0 100 t0 100 t0 100 t0 100 t0 100 t0 100 t0 100 H${PRES} Z`;
     fond += `<path d="${cote(92)}" fill="#33b5d9" stroke="#fff" stroke-width="7"/><path d="${cote(52)}" fill="#1d93c2"/>`;
     for (let y = -170; y < 600; y += 62) fond += trait(`M${40 + y % 5 * 6} ${y} q7 -6 14 0 t14 0`, '#d5f3fb', 3);
     z.push([PRES, PRES, 118, LOIN]);
-    seme(9, 27, 24, (x, y) => maison(x, y, 50, 40, un([TOITS[4], TOITS[2], TOITS[1]])));
-    seme(110, 18, 16, (x, y) => parasol(x, y, 13, un(['#ef4444', '#f59e0b', '#2563eb', '#ec4899'])));
+    seme(9, 27, 24, (x, y) => logis(x, y, 50, 40, un([TOITS[4], TOITS[2], TOITS[1]])));
+    seme(110, 18, 16, (x, y) => N && r() < .5 ? bonhommeDeNeige(x, y) : parasol(x, y, 13, un(['#ef4444', '#f59e0b', '#2563eb', '#ec4899'])));
     seme(50, 15, 15, (x, y) => palmier(x, y, 17));
     seme(20, 7, 7, (x, y) => rocher(x, y, 5));
   } else {
     fond += [[40, 20, 90], [360, 90, 80], [70, 380, 100], [350, 400, 90], [330, -90, 90], [50, 540, 80]].map(([x, y, q]) => `<ellipse cx="${x}" cy="${y}" rx="${q}" ry="${q * .6}" fill="#f8fbff"/>`).join('');
-    seme(14, 28, 24, (x, y) => maison(x, y, 50, 42, ['#fff', un(['#d9694c', '#5b7a99', '#a8683f'])]));
+    seme(14, 28, 24, (x, y) => logis(x, y, 50, 42, ['#fff', un(['#d9694c', '#5b7a99', '#a8683f'])]));
     seme(8, 13, 16, bonhommeDeNeige);
-    seme(130, 14, 14, (x, y) => sapin(x, y, 14, true));
+    seme(130, 14, 14, (x, y) => plante(x, y, 14, 1));
     seme(40, 8, 8, (x, y) => sapin(x, y, 8, true));
   }
+  if (N) fond = neiger(fond, .7, sombre);
   if (s.map === 'etroit') {
-    const [eau, clair, rive] = s.env === 'hiver' ? ['#a9d5ea', '#e3f4fb', '#fff'] : e.nom ? ['#19c5d9', '#a5f3fc', e.bord] : ['#4fb3e0', '#9bdcf5', '#d9c48d'];
+    const [eau, clair, rive] = s.env === 'hiver' || s.noel && !e.nom ? ['#a9d5ea', '#e3f4fb', '#fff'] : e.nom ? ['#19c5d9', '#a5f3fc', e.bord] : ['#4fb3e0', '#9bdcf5', '#d9c48d'];
     fond += `<path d="M${PRES} 174 Q-50 164 50 174 T250 172 T450 174 T650 172 V228 Q500 236 400 226 T200 228 T0 226 T${PRES} 228 Z" fill="${eau}" stroke="${rive}" stroke-width="6"/>` + [40, 95, 285, 340].map((x, i) => trait(`M${x} ${190 + i % 2 * 18} q8 -6 16 0 t16 0`, clair, 3)).join('');
   }
   if (s.map === 'sortie') {
@@ -566,6 +584,11 @@ const FORMES = {
   cabriolet: c => carrosserie(c, 23, 14, false) + `<path d="M-10.6 -4 Q0 -7 10.6 -4 L10.6 13.6 Q0 16.4 -10.6 13.6 Z" fill="#3b2314" stroke="#0f172a80" stroke-width=".8"/>` + verre('M-11 -8.6 Q0 -13 11 -8.6 L10.4 -5 Q0 -8 -10.4 -5 Z') + [-8.8, 1.4].map(x => bloque(x, 1, 7.4, 8.4, 2, '#e2b98c') + bloque(x + 1, 8, 5.4, 3, 1.3, '#c99a68')).join('') + '<circle cx="-5" cy="-1.4" r="2.8" fill="none" stroke="#0b1220" stroke-width="1.4"/>' + trait('M-9.6 14.4 Q0 17 9.6 14.4', '#1f2937', 2),
   pickup: c => boite(14, 23, c) + verre('M-11.4 -10.4 Q0 -14 11.4 -10.4 L10.4 -5.4 Q0 -7.6 -10.4 -5.4 Z') + fenetre(-10, .4, 20, 2.4, 1) + retros(-10) + rect(-11.4, 4.6, 22.8, 15.6, '#1f2937', 'rx="1.4" stroke="#0f172a" stroke-width=".8"') + trait('M-8 6 V19 M-4 6 V19 M0 6 V19 M4 6 V19 M8 6 V19', '#4b5563', 1.2) + trait('M-6 -20 L-7 -12 M6 -20 L7 -12', '#0000003d', 1) + feux(14, 23),
   van: c => boite(14, 23, c, 5.5) + verre('M-11.6 -13.4 Q0 -16.6 11.6 -13.4 L11 -19 Q0 -21.8 -11 -19 Z') + rect(-10.4, -9.4, 20.8, 27, '#ffffff21', 'rx="2.4"') + trait('M-7 -6 V14 M0 -6 V14 M7 -6 V14', '#0000001f', 1.2) + fenetre(-14, -9, 2, 9, .8) + fenetre(12, -9, 2, 9, .8) + retros(-17) + feux(14, 23),
+  // Un renne devant, la caisse à la couleur choisie, le conducteur et les cadeaux.
+  traineau: c => rect(-10, -5, 26, 31, '#0f172a47', 'rx="6"') + ['#8a5a00', '#ffd45c'].map((k, i) => trait('M-14.4 22 V-2 Q-14.4 -9 -8.6 -9 M14.4 22 V-2 Q14.4 -9 8.6 -9 M-14.4 3 H-12 M14.4 3 H12 M-14.4 16 H-12 M14.4 16 H12', k, i ? 1.8 : 3.2)).join('') + trait('M-6 -6 L-3.6 -17 M6 -6 L3.6 -17', '#5b3a1e', 1.2)
+    + trait('M-1.8 -22 L-7 -25.4 M-4.8 -24 L-7.4 -21 M1.8 -22 L7 -25.4 M4.8 -24 L7.4 -21', '#4a2e17', 1.5) + '<g stroke="#0f172a99" stroke-width=".8"><ellipse cy="-14.4" rx="4.6" ry="6.8" fill="#9a6236"/><ellipse cy="-22.2" rx="2.9" ry="3.8" fill="#a86d3e"/></g>' + trait('M-4 -16.4 H4', '#d21f2b', 1.6) + disque(0, -8.4, 1.6, '#fff') + disque(0, -25.6, 1.5, '#ff2d2d')
+    + peint('M-8.6 -5.4 Q0 -8.6 8.6 -5.4 Q12.6 -3.4 12.6 1.6 V18 Q12.6 23.4 7.8 23.4 H-7.8 Q-12.6 23.4 -12.6 18 V1.6 Q-12.6 -3.4 -8.6 -5.4 Z', c) + trait('M-8 -3.4 Q0 -6.4 8 -3.4 Q10.6 -2 10.6 2 V17.6 Q10.6 21.4 7 21.4 H-7 Q-10.6 21.4 -10.6 17.6 V2 Q-10.6 -2 -8 -3.4', '#ffd45c', 1) + rect(-8.6, -1, 17.2, 11, '#3b2314', 'rx="3"')
+    + '<ellipse cy="5" rx="7.6" ry="4.4" fill="#d21f2b" stroke="#0f172a99" stroke-width=".8"/><circle cy="4.4" r="4.3" fill="#fff"/><circle cy="4.4" r="3.2" fill="#e5262b"/>' + disque(2.6, 7.6, 1.6, '#fff') + bloque(-8.6, 12, 8, 7.8, 1, '#22b455') + trait('M-4.6 12 V19.8 M-8.6 15.9 H-.6', '#fff', 1.3) + bloque(.6, 11.6, 8, 8.4, 1, '#ffcf1f') + trait('M4.6 11.6 V20 M.6 15.8 H8.6', '#d21f2b', 1.3),
   camion: c => rect(-12, -19, 28, 45, '#0f172a47', 'rx="3"') + pneus(14.7, [-20, 1, 11]) + bloque(-14, -8, 28, 31, 1.8, '#e8edf3') + trait('M-14 -.4 H14 M-14 7.2 H14 M-14 14.8 H14', '#94a3b8', .9) + rect(-9, -11, 18, 4, '#334155') + bloque(-13, -23, 26, 13.4, 3.4, c) + verre('M-11 -16.6 Q0 -18.8 11 -16.6 L10.4 -20.4 Q0 -22.4 -10.4 -20.4 Z') + retros(-19) + grille(-4, -14.6, 8, 4) + phare(-11.5, -23.4, 5, 2.2) + phare(6.5, -23.4, 5, 2.2) + stop(-11.5, 20.8, 5, 2) + stop(6.5, 20.8, 5, 2),
   bus: c => boite(14, 23, c, 3.6) + verre('M-12 -16.4 Q0 -18 12 -16.4 L11.6 -21 Q0 -22.4 -11.6 -21 Z') + fenetre(-14, -13, 1.9, 32, .7) + fenetre(12.1, -13, 1.9, 32, .7) + rect(-9.6, -13, 19.2, 32, '#ffffff24', 'rx="2"') + grille(-7, -11, 14, 7) + grille(-7, 11, 14, 6) + retros(-21) + feux(14, 23),
   moto: c => rect(-4, -17, 11, 36, '#0f172a33', 'rx="5"') + roue(-22, 14, 5) + roue(9, 13, 5.6) + trait('M4.6 7 V17', '#cbd5e1', 2.6) + trait('M-6 9 L-6.4 2 M6 9 L6.4 2', '#111827', 4) + peint('M-3.4 -15.6 Q0 -18.4 3.4 -15.6 L5.8 -9 L4.8 0 L3.6 11 Q0 17.4 -3.6 11 L-4.8 0 L-5.8 -9 Z', c) + verre('M-3 -13.4 Q0 -16.4 3 -13.4 L2.2 -10.4 Q0 -11.6 -2.2 -10.4 Z') + trait('M-10.4 -9.6 Q0 -12.6 10.4 -9.6', '#1f2937', 2) + trait('M-10.6 -9.6 l-1.6 -2.6 M10.6 -9.6 l1.6 -2.6', '#1f2937', 1.4) + phare(-1.8, -17.6, 3.6, 2) + stop(-2, 15, 4, 1.6)
@@ -588,14 +611,14 @@ const CLIGNOS = {
   etoile: () => '<path d="M0 -5 L1.5 -1.6 L5 -1.3 L2.3 1 L3.2 4.5 L0 2.6 L-3.2 4.5 L-2.3 1 L-5 -1.3 L-1.5 -1.6 Z" fill="#ff9d00" stroke="#0f172a" stroke-width=".7"/>',
   defilant: () => [0, 1, 2].map(i => `<rect class="defile" style="animation-delay:${i * .12}s" x="-2" y="${-6 + i * 4.2}" width="4" height="3.4" rx="1" fill="#ff9d00"/>`).join('')
 };
-const lumieres = (forme, cote, L, l) => [-L + 3, L - 3].map(y => `<g transform="translate(${cote * (l - 1)} ${y})">${CLIGNOS[forme](cote)}</g>`).join('');
+const lumieres = (forme, cote, L, l, avant = 3 - L) => [avant, L - 3].map(y => `<g transform="translate(${cote * (l - 1)} ${y})">${CLIGNOS[forme](cote)}</g>`).join('');
 const FIN = { moto: 7, scooter: 8, trottinette: 7 }; // demi-largeur des deux-roues
 function habit(t) {
   const fin = t.forme in FIN;
-  return FORMES[t.forme](t.couleur) + (t.tag === 'bandes' ? fin ? BANDES.replace(/5\.5/g, '2.5').replace(/22/g, '12') : BANDES : TAGS[t.tag] && `<g transform="translate(0 ${fin ? 13 : t.forme === 'camion' ? 17 : -16}) scale(${fin ? .8 : 1})">${TAGS[t.tag]}</g>`);
+  return FORMES[t.forme](t.couleur) + (t.tag === 'bandes' ? fin ? BANDES.replace(/5\.5/g, '2.5').replace(/22/g, '12') : t.forme === 'traineau' ? BANDES.replace(/-22/g, '-5') : BANDES : TAGS[t.tag] && `<g transform="translate(0 ${fin ? 13 : ['camion', 'traineau'].includes(t.forme) ? 17 : -16}) scale(${fin ? .8 : 1})">${TAGS[t.tag]}</g>`);
 }
 // Véhicule du garage, seul ; `cote` : côté du clignotant allumé (-1, 1), 0 sinon.
-const tenue = (t, cote = 0) => habit(t) + (cote ? `<g class="cligno">${lumieres(t.cligno, cote, t.forme in FIN ? 19 : 23, FIN[t.forme] || 14)}</g>` : '');
+const tenue = (t, cote = 0) => habit(t) + (cote ? `<g class="cligno">${lumieres(t.cligno, cote, t.forme in FIN ? 19 : 23, FIN[t.forme] || 14, t.forme === 'traineau' ? -4 : undefined)}</g>` : '');
 
 // Personnages vus de face : adulte, enfant avec cartable, mamie avec sa canne. Les pieds sont au point (0, 0).
 const LOOKS = [
@@ -636,6 +659,7 @@ const tf = p => `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) rotate(${p
 // Dessine la situation et rend les éléments des véhicules, par identifiant.
 function dessiner(svg, s) {
   let e = ENV[s.env]; if (s.teinte) e = { ...e, sol: teinter(e.sol, s.teinte), bord: teinter(e.bord, s.teinte) };
+  if (s.noel && !e.nom) e = { ...e, sol: neiger(e.sol, .8, s.env === 'nuit'), bord: neiger(e.bord, .45, s.env === 'nuit') };
   const d = decor(s, e);
   svg.innerHTML = rect(PRES, PRES, 800, 800, e.sol) + d.fond + routes(s, e) + d.dessus + panneaux(s) + (s.env === 'nuit' || e.sombre ? PHARE : '') + `<g id="layer">${s.v.map(v => vehicule(s, v)).join('')}</g>`;
   const els = {};
@@ -643,6 +667,6 @@ function dessiner(svg, s) {
   return els;
 }
 
-root.Dessin = { dessiner, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => type === 'danger' ? triangle('') : PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), arbre, sapin, maison, immeuble, TOITS, IMMEUBLES, graine, peint, bloque, casqueHaut, tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
+root.Dessin = { dessiner, noel, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => type === 'danger' ? triangle('') : PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), arbre, sapin, maison, immeuble, TOITS, IMMEUBLES, graine, peint, bloque, casqueHaut, tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
 if (typeof module !== 'undefined') module.exports = root.Dessin;
 })(typeof window !== 'undefined' ? window : globalThis);

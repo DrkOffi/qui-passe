@@ -27,10 +27,10 @@ function bulle(v, texte) {
 }
 
 Jeu.vie = {
-  // Nouvelle situation : la pluie tombe par averses de cinq situations, une fois sur quatre.
+  // Nouvelle situation : la pluie tombe par averses de cinq situations, une fois sur quatre ; à Noël, il neige à la place (jeu.js).
   montrer() {
     klaxonne = !partie(); const env = S.cur.env;
-    $('stage').classList.toggle('pluie', !!partie() && dehors.includes(env) && rng(S.seed + 97 * Math.floor(S.n / 5))() < .25);
+    $('stage').classList.toggle('pluie', !!partie() && !S.cur.noel && dehors.includes(env) && rng(S.seed + 97 * Math.floor(S.n / 5))() < .25);
     if (!partie() || calme.matches) return;
     if (enVille.includes(env) && S.cur.map === 'croix' && S.cur.piste !== 'S' && Math.random() < .35) chien();
     if (dehors.includes(env) && Math.random() < .3) oiseaux(Math.random() < .5);

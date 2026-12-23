@@ -1,4 +1,4 @@
-/* Musiques de fond (23/12/2026) : dix morceaux écrits pour le jeu, fabriqués sur le téléphone. Aucun fichier son, donc rien à télécharger, et aucun droit d'auteur à payer.
+/* Musiques de fond (23/12/2026) : dix morceaux écrits pour le jeu et un air de Noël du domaine public (« Jingle Bells », J. Pierpont, 1857), fabriqués sur le téléphone. Aucun fichier son, donc rien à télécharger, et aucun droit d'auteur à payer.
    On les achète avec les pièces gagnées en jouant, de 100 à 1000. Écouter avant d'acheter est gratuit. Purement décoratif.
    Mémoire : `quipasse_musiques` { a: achetées, p: choisie }, `quipasse_son` et `quipasse_musique` : volumes de 0 à 100. */
 (() => {
@@ -17,6 +17,10 @@ const MORCEAUX = [
   { id: 'dimanche', nom: 'Dimanche au volant', genre: 'Lo-fi tranquille', prix: 200, coul: ['#e9a16b', '#6d4c8c'], bpm: 78, swing: .2, ton: 60, gamme: MAJEUR, acc: 'Fmaj7 Em7 Dm7 Cmaj7',
     k: 'x.....x...x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', b: '0.....0---5...7-', bt: { f: 'triangle', lp: 500, v: .3 }, n: 'x.......x.......', nt: { f: 'triangle', lp: 1100, v: .1, d: 1.1 },
     m: ['----9...7.4.....', '--4...7...6.....', '----5...4.2.....', '0.......--2.4...', '9...7...4...7...', '6.......4.2.4...', '5...4.2.1...2...', '4...............'], mt: { f: 'sine', v: .15, lp: 2200, oct: 0, echo: .35 }, vinyle: 1, plan: { m: '0110', k: '1111', s: '0111', n: '1111' } },
+  { id: 'grelots', nom: 'Grelots en ville', genre: 'Noël', prix: 250, coul: ['#d21f2b', '#1f8a4c'], bpm: 168, ton: 55, gamme: MAJEUR, acc: 'G G G G C G A7 D7 G G G G C G D7 G',
+    k: 'x.......x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.', b: '0-------5-------', bt: { f: 'triangle', lp: 700, v: .32 }, n: '----x-------x---', nt: { f: 'triangle', lp: 2200, v: .07, d: .16 },
+    a: '0-1-2-1-0-1-2-1-', at: { f: 'sine', v: .05, d: .14, oct: 1, echo: .2 },
+    m: ['2...2...2.......', '2...2...2.......', '2...4...0.....1.', '2...............', '3...3...3.....3.', '3...2...2...2.2.', '2...1...1...2...', '1.......4.......', '2...2...2.......', '2...2...2.......', '2...4...0.....1.', '2...............', '3...3...3.....3.', '3...2...2...2.2.', '4...4...3...1...', '0...........----'], mt: { f: 'sine', v: .2, oct: 1, d: .3, perc: 1, echo: .22 }, plan: { m: '1111', a: '0111', k: '0111', s: '0101', n: '1111' } },
   { id: 'plages', nom: 'Route des plages', genre: 'Tropical', prix: 300, coul: ['#19c5b5', '#ffd23f'], bpm: 104, ton: 55, gamme: MAJEUR, acc: 'G D Em C',
     k: 'x...x...x...x...', s: '...x..x....x..x.', h: '..x...x...x...x.', b: '0..0--5.0..0--8-', bt: { f: 'sine', lp: 800, v: .34 }, n: '..x...x...x...x.', nt: { f: 'triangle', lp: 2400, v: .08, d: .2 },
     m: ['7-9-b--b-c-b-9--', '8-6-4--4-6-8-6--', '9-7-5--5-7-9-7--', '7-5-3--3-5-7----', 'b-9-7--7-9-b-c--', '8-6-8--b-8-6----', '9-7-9--c-b-9-7--', '7-5-7--a-9-8----'], mt: { f: 'sine', v: .2, oct: 0, d: .22, perc: 1, echo: .25 }, plan: { m: '1011', k: '1111', s: '0111', n: '1111' } },
@@ -56,7 +60,7 @@ const dureeDe = m => 16 * 4 * 60 / m.bpm;
 // Lit un rythme : [pas, signe, longueur en pas] pour chaque frappe ou note.
 function lirePas(t) { const r = []; for (let i = 0; i < t.length; i++) if (t[i] !== '.' && t[i] !== '-') { let n = 1; while (t[i + n] === '.') n++; r.push([i, t[i], n]); } return r; }
 // Hauteurs (midi) de la mélodie à la mesure `k` : sert aussi aux tests.
-const melodie = (m, k) => lirePas(m.m[k % 8]).map(([i, x, l]) => { const deg = parseInt(x, 16), g = m.gammes?.[k % 8] || m.gamme; return [i, m.ton + g[deg % 7] + 12 * Math.floor(deg / 7) + 12 * m.mt.oct, l]; });
+const melodie = (m, k) => lirePas(m.m[k % m.m.length]).map(([i, x, l]) => { const deg = parseInt(x, 16), g = m.gammes?.[k % 8] || m.gamme; return [i, m.ton + g[deg % 7] + 12 * Math.floor(deg / 7) + 12 * m.mt.oct, l]; });
 
 const COURBE = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 3.2));
 // Rend la mesure `k` (0 à 15) et sa résonance.
@@ -119,7 +123,7 @@ async function fabriquer(m) {
 /* ---------- Lecture ---------- */
 const deId = id => MORCEAUX.find(x => x.id === id);
 function mes() { let m = null; try { m = JSON.parse(lire('musiques')); } catch (e) {} const a = Array.isArray(m?.a) ? m.a.filter(deId) : []; return { a, p: a.includes(m?.p) ? m.p : '' }; }
-let essai = null, enCours = '', source = null, volume = null, memoire = null; // `essai` : morceau écouté dans la boutique ; `memoire` : le dernier fabriqué
+let rythme = 1, essai = null, enCours = '', source = null, volume = null, memoire = null; // `essai` : morceau écouté dans la boutique ; `memoire` : le dernier fabriqué
 const tourner = () => { for (const e of [$('disqueBtn'), $('mqDisque')]) e.classList.toggle('tourne', !!enCours); };
 function taire() { if (source) { try { source.stop(); } catch (e) {} source.disconnect(); source = null; } enCours = ''; tourner(); }
 // Met la bonne musique, au bon volume. Appelée à chaque changement : premier toucher, réglage, achat, retour dans l'appli.
@@ -133,10 +137,12 @@ async function regler() {
   try {
     if (memoire?.id !== id) memoire = { id, son: fabriquer(deId(id)) };
     const son = await memoire.son; if (enCours !== id || source) return;
-    source = ctx.createBufferSource(); source.buffer = son; source.loop = true; source.connect(volume); source.start();
+    source = ctx.createBufferSource(); source.buffer = son; source.loop = true; source.playbackRate.value = rythme; source.connect(volume); source.start();
   } catch (e) { memoire = null; if (enCours === id) taire(); } // téléphone trop ancien : on joue sans musique
 }
 document.addEventListener('visibilitychange', regler);
+// Mode « en feu » : la musique accélère.
+function vitesse(feu) { rythme = feu ? 1.12 : 1; source?.playbackRate.setTargetAtTime(rythme, sons.contexte().currentTime, .2); }
 
 /* ---------- Le disque et la boutique ---------- */
 const disque = ([a, b]) => `<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="48" fill="#0b0d14" stroke="#ffffff40" stroke-width="1.5"/><g fill="none" stroke="#ffffff1f" stroke-width="1.2"><circle r="43"/><circle r="38"/><circle r="33"/><circle r="28"/></g><path d="M0 0L-20 -43A48 48 0 0 1 8 -47ZM0 0L20 43A48 48 0 0 1 -8 47Z" fill="#ffffff26"/><circle r="20" fill="${a}"/><path d="M0 -20A20 20 0 0 1 0 20Z" fill="${b}"/><circle r="3.6" fill="#f8fafc"/></svg>`;
@@ -168,6 +174,6 @@ $('disqueBtn').innerHTML = disque(NEUTRE); $('disqueBtn').onclick = $('oDisque')
 $('mqFermer').onclick = () => Jeu.accueil();
 
 // `ecran` : appelée à chaque changement d'écran ; hors de la boutique, l'écoute d'essai s'arrête.
-Jeu.musique = { regler, ecran: id => { if (id !== 'musiques' && essai) { essai = null; regler(); } } };
-QP.musique = { ouvrir, MORCEAUX, fabriquer, melodie, lirePas, lireAccord, dureeDe, mes, etat: () => ({ enCours, joue: !!source, gain: volume?.gain.value ?? 0 }) };
+Jeu.musique = { regler, vitesse, ecran: id => { if (id !== 'musiques' && essai) { essai = null; regler(); } } };
+QP.musique = { ouvrir, MORCEAUX, fabriquer, melodie, lirePas, lireAccord, dureeDe, mes, etat: () => ({ enCours, joue: !!source, gain: volume?.gain.value ?? 0, rythme }) };
 })();

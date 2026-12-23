@@ -325,6 +325,28 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 @keyframes ailes{to{transform:scaleY(.25)}}
 @media (prefers-reduced-motion:reduce){#stage.pluie::after{animation:none}}
 
+/* Édition de Noël : neige et guirlande, posées sur le plateau sans gêner les touchers */
+#neige,#guirlande,#braise{position:absolute;pointer-events:none;display:none}
+#stage.flocons #neige{display:block;inset:0;overflow:hidden}
+#neige::before,#neige::after{content:"";position:absolute;inset:-240px 0 0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='240'%3E%3Cg fill='%23fff' stroke='%238fb0d0' stroke-opacity='.45' stroke-width='.6'%3E%3Ccircle cx='14' cy='20' r='1.5'/%3E%3Ccircle cx='70' cy='48' r='1.8'/%3E%3Ccircle cx='128' cy='12' r='1.3'/%3E%3Ccircle cx='40' cy='96' r='1.6'/%3E%3Ccircle cx='104' cy='118' r='1.4'/%3E%3Ccircle cx='150' cy='160' r='1.7'/%3E%3Ccircle cx='22' cy='178' r='1.3'/%3E%3Ccircle cx='82' cy='210' r='1.6'/%3E%3C/g%3E%3C/svg%3E");animation:neige 13s linear infinite}
+#neige::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='240'%3E%3Cg fill='%23fff' stroke='%238fb0d0' stroke-opacity='.45' stroke-width='.6'%3E%3Ccircle cx='30' cy='40' r='2.8'/%3E%3Ccircle cx='118' cy='86' r='3.2'/%3E%3Ccircle cx='60' cy='150' r='2.6'/%3E%3Ccircle cx='142' cy='214' r='3'/%3E%3C/g%3E%3C/svg%3E");animation-duration:7s}
+@keyframes neige{to{transform:translateY(240px)}}
+#stage.noel #guirlande{display:block;left:0;right:0;top:0;height:30px}
+#guirlande::before,#guirlande::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='30'%3E%3Cpath d='M0 2Q28 22 56 2T112 2' fill='none'/%3E%3Cpath d='M0 2Q28 20 56 2Q84 20 112 2' fill='none' stroke='%2314532d' stroke-width='2.4'/%3E%3Crect x='12' y='6' width='4' height='4' fill='%231f2937'/%3E%3Cellipse cx='14' cy='14' rx='4' ry='5.6' fill='%23ff3b4e'/%3E%3Crect x='68' y='6' width='4' height='4' fill='%231f2937'/%3E%3Cellipse cx='70' cy='14' rx='4' ry='5.6' fill='%2338bdf8'/%3E%3C/svg%3E") 0 0/112px 30px repeat-x}
+#guirlande::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='30'%3E%3Crect x='40' y='6' width='4' height='4' fill='%231f2937'/%3E%3Cellipse cx='42' cy='14' rx='4' ry='5.6' fill='%23ffd23f'/%3E%3Crect x='96' y='6' width='4' height='4' fill='%231f2937'/%3E%3Cellipse cx='98' cy='14' rx='4' ry='5.6' fill='%232ee06f'/%3E%3C/svg%3E");animation:clin 1.1s steps(2,jump-none) infinite alternate}
+@keyframes clin{to{opacity:.45}}
+
+/* En feu : bords qui rougeoient, braises qui montent, flammes derrière les véhicules */
+.enFeu #braise{display:block;inset:0;overflow:hidden;box-shadow:inset 0 0 34px 10px #ff6a13,inset 0 0 90px 12px #ff3b0066}
+#braise::after{content:"";position:absolute;inset:0 0 -200px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='200'%3E%3Cg fill='%23ffb020'%3E%3Ccircle cx='16' cy='20' r='2.4'/%3E%3Ccircle cx='96' cy='60' r='1.8'/%3E%3Ccircle cx='160' cy='110' r='2.6'/%3E%3Ccircle cx='50' cy='150' r='2'/%3E%3C/g%3E%3Cg fill='%23ff5a1f'%3E%3Ccircle cx='70' cy='110' r='2.2'/%3E%3Ccircle cx='130' cy='180' r='1.8'/%3E%3C/g%3E%3C/svg%3E");animation:braises 2.2s linear infinite}
+@keyframes braises{to{transform:translateY(-200px)}}
+.enFeu #neige{display:none!important} /* la neige fond */
+.enFeu #score{color:#ffb020}
+.enFeu #combo{background:#ff6a13;color:#fff}
+.trainee path{animation:flamme .12s ease-in-out infinite alternate}
+@keyframes flamme{to{transform:scaleY(.72)}}
+@media (prefers-reduced-motion:reduce){#neige::before,#neige::after,#guirlande::after,#braise::after,.trainee path{animation:none}}
+
 /* Défi du jour */
 #jour.on{justify-content:safe center;gap:12px}
 #jour.reussi{background:radial-gradient(circle at 50% 18%,#8a5a00,#2a1a52 48%,#0d1330 85%)}

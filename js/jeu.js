@@ -63,6 +63,9 @@ function montrer(s) {
   tour++; cacherAide();
   Object.assign(S, { cur: Jeu.garage ? Jeu.garage.habiller(JSON.parse(JSON.stringify(s))) : JSON.parse(JSON.stringify(s)), k: 0, vertA: 0, courses: [] });
   if (S.phase === 'play' && S.valid?.i == null) Object.assign(S.cur, Dessin.monde(S.score)); // un nouveau monde tous les 20 000 points
+  // Édition de Noël : sur l'accueil et en partie, jamais dans le tutoriel ni pour une situation montrée seule.
+  S.cur.noel = Dessin.noel() && (S.phase === 'accueil' || S.phase === 'play' && !!S.seq && S.valid?.i == null);
+  $('stage').classList.toggle('noel', S.cur.noel); $('stage').classList.toggle('flocons', S.cur.noel && !/^f\d/.test(S.cur.env));
   const choix = s.mode === 'choix';
   $('choix').classList.toggle('on', choix && S.phase !== 'accueil');
   if (choix) { $('question').textContent = s.q; s.choix.forEach((t, i) => $('choix' + i).textContent = t); }
@@ -222,7 +225,7 @@ function boum() {
 
 /* ---------- Niveaux : 3 vies au plus, aucune donnée ; un mini-jeu (manches.js) peut en rendre une ---------- */
 // En partie normale, chaque niveau est plus dur (on saute au moins jusqu'à ses situations) et plus vif (véhicules et enchaînements jusqu'à 1,5 fois plus rapides).
-const debutNiveau = n => n < 7 ? (n - 1) * 3 : 30 + (n - 6) * 5, allureDe = () => S.duel || S.defi ? 1 : Math.min(1.5, 1 + 0.025 * (S.niveau - 1));
+const debutNiveau = n => n < 7 ? (n - 1) * 3 : 30 + (n - 6) * 5, allureDe = () => S.duel || S.defi ? 1 : enFeu() ? 1.5 : Math.min(1.5, 1 + 0.025 * (S.niveau - 1));
 const DERNIER = 200; // dernier niveau (23/12/2026)
 const seuil = niveau => [2000, 5000, 9000, 14000, 20000][niveau - 1] || 20000 + 4000 * (niveau - 5); // score pour quitter ce niveau
 const multi = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
@@ -251,6 +254,22 @@ function expliquer(txt) {
   if (txt) finBref = setTimeout(() => $('bref').classList.remove('on'), 2500);
 }
 
+/* ---------- En feu : dix bonnes réponses d'affilée, et le décor, la musique et les véhicules s'emballent (24/12/2026) ----------
+   Ni point ni temps en plus. En duel et au défi du jour, les véhicules gardent leur vitesse. */
+const BRASIER = 10, enFeu = () => S.streak >= BRASIER && ['play', 'anim', 'manche'].includes(S.phase);
+let flambe = false;
+function enflammer() { const f = enFeu(); if (f !== flambe) { flambe = f; $('app').classList.toggle('enFeu', f); Jeu.musique?.vitesse(f); } }
+const sonFeu = () => { bruit(0.9, 0.3, 'bandpass', 400, 2600); note(110, 0, 0.7, 0.16, 'sawtooth', 440); };
+const FLAMME = L => `<g class="trainee" transform="translate(0 ${L - 1})" pointer-events="none"><path d="M-8 0 Q-9 9 -4 13 L-2 9 L0 21 L2 9 L4 13 Q9 9 8 0 Z" fill="#ff6a13"/><path d="M-4.4 0 Q-4.6 6 0 13 Q4.6 6 4.4 0 Z" fill="#ffe14d"/></g>`;
+
+/* ---------- Retour des erreurs : une situation ratée revient plus tard ; réussie, elle rapporte un bonus (24/12/2026) ----------
+   Partie normale seulement. Mémoire : `quipasse_arevoir`, les 12 dernières situations ratées, d'une partie à l'autre. */
+const ECART = 4, BONUS_REVU = 200, REVU = '💪 Tu ne te fais plus avoir !';
+const normale = () => !!S.seq && !S.duel && !S.defi && !S.valid && !S.essai;
+const situation = id => SC.find(s => s.id === id) || SUITE.find(s => s.id === id);
+function aRevoir() { let l = null; try { l = JSON.parse(lire('arevoir')); } catch (e) {} return Array.isArray(l) ? l.filter(situation).slice(-12) : []; }
+const retenir = (id, ratee) => garder('arevoir', JSON.stringify([...aRevoir().filter(x => x !== id), ...(ratee ? [id] : [])]));
+
 /* ---------- Partie ---------- */
 const hasard = () => 1000 + Math.floor(Math.random() * 9000);
 let defi = lireCode(location.hash);
@@ -259,10 +278,10 @@ function ecran(id) { // affiche un écran, ou aucun
   for (const e of document.querySelectorAll('.ov')) e.classList.toggle('on', e.id === id);
   for (const e of ['tuto', 'bombe', 'decompte']) $(e).classList.remove('on');
   $('app').classList.toggle('surAccueil', id === 'accueil');
-  reserve = 0; S.pause = false; chut(); cacherAide(); Jeu.musique?.ecran(id);
+  reserve = 0; S.pause = false; chut(); cacherAide(); enflammer(); Jeu.musique?.ecran(id);
 }
 function nouvellePartie(seed, vs = null) {
-  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, aTouche: false, mortSubite: false, valid: null, defi: null, pieces: 0 });
+  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, aTouche: false, mortSubite: false, valid: null, defi: null, pieces: 0, tours: 0, prochain: ECART, enPlus: false, revue: false });
   $('app').classList.remove('enValid'); $('bonus').getAnimations().forEach(a => a.cancel());
   ecran(null); expliquer('');
 }
@@ -273,11 +292,16 @@ function startGame(seed, vs) {
   S.seq = serie(S.seed);
   suivante();
 }
-function suivante() { jouer(S.seq[S.n % S.seq.length]); }
+// De temps en temps, une situation ratée s'ajoute avant la suite prévue, qui ne change pas.
+function suivante() {
+  const prevue = S.seq[S.n % S.seq.length], id = ++S.tours >= S.prochain && normale() && aRevoir().find(x => x !== prevue.id && x !== S.cur?.id);
+  S.enPlus = !!id; if (id) S.prochain = S.tours + ECART;
+  jouer(id ? situation(id) : prevue);
+}
 function jouer(s) {
   S.limit = S.sTime = S.duel ? Jeu.duel.limite() : S.defi ? Jeu.defi.limite() : limite(S.score) + 0.5 * Math.max(0, s.v.length - 2); // une demi-seconde de plus par véhicule au-delà de deux
-  S.phase = 'play';
-  $('hint').textContent = S.valid?.reponse ? `${bonneReponse(s)} · ${s.src}` : s.mode === 'choix' ? '' : S.n < 3 ? 'Touche-les dans l’ordre où ils passent' : 'Qui passe d’abord ?';
+  S.phase = 'play'; S.revue = normale() && aRevoir().includes(s.id);
+  $('hint').textContent = S.revue ? '🔁 Déjà ratée : prends ta revanche !' : S.valid?.reponse ? `${bonneReponse(s)} · ${s.src}` : s.mode === 'choix' ? '' : S.n < 3 ? 'Touche-les dans l’ordre où ils passent' : 'Qui passe d’abord ?';
   montrer(s);
   bandeau();
 }
@@ -292,6 +316,7 @@ function toucher(id) {
   if (id !== attendu) return rate('💥 Accident !', [[v, 1], [vehiculeDe(attendu), 1]]);
   const attente = partir(v, allureDe());
   DEPARTS[v.type](); rebond(v);
+  if (enFeu() && !['pieton', 'velo', 'tram'].includes(v.type)) v.el.insertAdjacentHTML('afterbegin', FLAMME(Dessin.GABARIT[v.type][0]));
   S.k++;
   if (S.k === S.cur.order.length) Jeu.vie?.saluer(v), reussi(attente + (v.type === 'pieton' ? 950 : 800) / allureDe()); else basculerFeux();
 }
@@ -325,14 +350,18 @@ function reussi(ms) {
   expliquer('✓ ' + S.cur.bref);
   if (S.essai) return Jeu.duel.essai(true, ms);
   S.phase = 'anim';
-  const avant = S.score, x = multi(S.streak), pts = points(++S.streak, S.sTime), bonus = S.defi ? [] : gagner(S, pts);
+  const avant = S.score, x = multi(S.streak), pts = points(++S.streak, S.sTime) + (S.revue ? BONUS_REVU : 0), feu = S.streak === BRASIER, bonus = S.defi ? [] : gagner(S, pts);
   S.reussies++;
   if (S.defi) { S.score += pts; Jeu.defi.noter(); }
+  if (S.revue) retenir(S.cur.id, false);
   Jeu.garage.crediter(avant, S.score);
   flotte('+' + pts, true); bandeau();
   if (multi(S.streak) > x) { sonMulti(multi(S.streak)); battre($('combo'), 1.6); } else sonBravo(S.streak);
-  if (bonus.length) { annoncer(`NIVEAU ${S.niveau} !`, bonus.join('  ')); sonNiveau(); vibrer([40, 40, 80]); }
+  if (bonus.length) { annoncer(`NIVEAU ${S.niveau} !`, bonus.join('  ')); sonNiveau(); vibrer([40, 40, 80]); if (S.revue) expliquer(`${REVU} +${BONUS_REVU}`); }
+  else if (S.revue) annoncer(REVU, `+${BONUS_REVU} points`);
+  else if (feu && !S.duel) annoncer('🔥 EN FEU !', `${BRASIER} d’affilée`);
   else if (!S.defi && [500, 1000].some(s => avant < s && S.score >= s)) annoncer('⏱️ Ça accélère !');
+  if (feu) { sonFeu(); vibrer([30, 30, 30, 30, 90]); }
   Jeu.duel?.informer();
   if (bonus.length && !S.duel) apres(Math.max(ms, 1300), () => Jeu.manches.lancer(enchainer)); else apres(ms, enchainer);
 }
@@ -347,6 +376,7 @@ function rate(titre, mobiles = []) {
   const pieton = !S.duel && !S.defi && mobiles.some(([v]) => v.type === 'pieton');
   if (!S.valid?.infini) S.lives = Math.max(0, S.lives - (pieton ? 2 : 1));
   S.erreurs.push(s);
+  if (normale()) { retenir(s.id, true); S.prochain = Math.max(S.prochain, S.tours + ECART); }
   if (S.defi) Jeu.defi.noter();
   bandeau();
   let choc = mobiles.length ? 450 : 0;
@@ -372,7 +402,7 @@ function rate(titre, mobiles = []) {
   });
 }
 const bonneReponse = s => s.mode === 'choix' ? 'Bonne réponse : ' + s.choix[s.bon].toLowerCase() : 'Bon ordre : ' + s.order.map(id => s.v.find(v => v.id === id).nom).join(' → ');
-function enchainer() { S.n++; if (S.seq && !S.duel && !S.defi) S.n = Math.max(S.n, debutNiveau(S.niveau)); if (S.defi && S.n >= Jeu.defi.EPREUVES) Jeu.defi.finir(); else if (S.seq) suivante(); else jouer(S.cur); }
+function enchainer() { if (!S.enPlus) S.n++; S.enPlus = false; if (S.seq && !S.duel && !S.defi) S.n = Math.max(S.n, debutNiveau(S.niveau)); if (S.defi && S.n >= Jeu.defi.EPREUVES) Jeu.defi.finir(); else if (S.seq) suivante(); else jouer(S.cur); }
 function continuer() { ecran(null); enchainer(); }
 $('cNext').onclick = continuer;
 
@@ -393,7 +423,7 @@ function bandeau() {
   $('niveau').textContent = S.defi ? `Épreuve ${Math.min(S.n + 1, Jeu.defi.EPREUVES)}/${Jeu.defi.EPREUVES}` : 'Niveau ' + S.niveau;
   $('lives').textContent = coeurs(S.lives);
   $('lives').setAttribute('aria-label', S.lives + (S.lives > 1 ? ' vies' : ' vie'));
-  $('combo').textContent = 'x' + multi(S.streak); $('combo').classList.toggle('on', multi(S.streak) > 1);
+  enflammer(); $('combo').textContent = (flambe ? '🔥 x' : 'x') + multi(S.streak); $('combo').classList.toggle('on', multi(S.streak) > 1);
   $('clock').textContent = duree(S.gTime);
   const part = Math.max(0, S.sTime / S.limit);
   $('tfill').style.transform = `scaleX(${part})`; $('tfill').classList.toggle('low', part < 0.3); $('tbar').classList.toggle('urgent', S.sTime < 2);
