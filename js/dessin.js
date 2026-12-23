@@ -499,45 +499,79 @@ function decor(s, e) {
 
 /* ---------- Véhicules et piétons ---------- */
 const FLECHE = ['', 'M-4 7 V1 Q-4 -3 0 -3 H5 M1.5 -7 L5.5 -3 L1.5 1', 'M0 8 V-6 M-5 -1.5 L0 -7 L5 -1.5', 'M4 7 V1 Q4 -3 0 -3 H-5 M-1.5 -7 L-5.5 -3 L-1.5 1'];
-function carrosserie(c, L, l) {
-  return rect(-l + 2, -L + 4, 2 * l + 1, 2 * L, '#0f172a40', 'rx="8"') + [-L + 6, L - 15].map(y => rect(-l - 1.5, y, 2 * l + 3, 9, '#1f2937', 'rx="2"')).join('')
-    + `<path d="M${-l} ${-L + 9} Q${-l} ${-L} ${-l + 8} ${-L} H${l - 8} Q${l} ${-L} ${l} ${-L + 9} V${L - 6} Q${l} ${L} ${l - 6} ${L} H${-l + 6} Q${-l} ${L} ${-l} ${L - 6} Z" fill="${c}" stroke="#0f172a99" stroke-width="1.4"/>`
-    + `<path d="M${-l + 3} ${-L + 14} Q0 ${-L + 8} ${l - 3} ${-L + 14} L${l - 5} ${-L + 21} H${-l + 5} Z" fill="#17233b"/><path d="M${-l + 5} ${L - 9} H${l - 5} L${l - 3.5} ${L - 4} H${-l + 3.5} Z" fill="#17233b"/>`
-    + [-l + 2, l - 8].map(x => rect(x, -L + 1, 6, 3.6, '#fffbe0', 'rx="1.6"') + rect(x, L - 3, 6, 2.6, '#ff5a4d', 'rx="1"')).join('');
+// Dégradés communs à tous les dessins : volume d'une carrosserie, vitres, objets ronds. Posés une fois dans la page.
+const NUANCES = '<svg id="nuances" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>'
+  + '<linearGradient id="volume"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".16" stop-color="#000" stop-opacity=".06"/><stop offset=".34" stop-color="#fff" stop-opacity=".34"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset=".84" stop-color="#000" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".46"/></linearGradient>'
+  + '<linearGradient id="relief" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".6" stop-color="#000" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient>'
+  + '<linearGradient id="vitrage" x2="1" y2="1"><stop offset="0" stop-color="#6f8fae"/><stop offset=".3" stop-color="#2a3d57"/><stop offset=".62" stop-color="#101a2b"/><stop offset="1" stop-color="#33485f"/></linearGradient>'
+  + '<radialGradient id="rond" cx=".35" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".3" stop-color="#fff" stop-opacity=".12"/><stop offset=".62" stop-color="#000" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".48"/></radialGradient>'
+  + '<radialGradient id="peau" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4a1d0a" stop-opacity=".32"/></radialGradient></defs></svg>';
+if (root.document?.body) root.document.body.insertAdjacentHTML('afterbegin', NUANCES);
+// Une forme peinte, puis la même forme en ombre et lumière.
+const peint = (d, c, nuance = 'volume', trait = '#0f172a99') => `<path d="${d}" fill="${c}" stroke="${trait}" stroke-width="1"/><path d="${d}" fill="url(#${nuance})"/>`;
+const bloque = (x, y, w, h, r, c, nuance = 'volume') => rect(x, y, w, h, c, `rx="${r}" stroke="#0f172a99" stroke-width="1"`) + rect(x, y, w, h, `url(#${nuance})`, `rx="${r}"`);
+const verre = d => `<path d="${d}" fill="url(#vitrage)" stroke="#0b1220" stroke-width=".7"/>`;
+const pneus = (l, ys, h = 9) => ys.map(y => rect(-l, y, 2 * l, h, '#14181f', 'rx="2.2"')).join('');
+const phare = (x, y, w = 5.6, h = 3) => rect(x, y, w, h, '#fffbe6', 'rx="1.4" stroke="#8b95a5" stroke-width=".6"') + rect(x + w * .3, y + h * .3, w * .4, h * .4, '#fff', 'rx=".5"');
+const stop = (x, y, w = 5.6, h = 2.4) => rect(x, y, w, h, '#d3121b', 'rx="1" stroke="#5c0a0f" stroke-width=".5"') + rect(x + w * .25, y + h * .3, w * .5, h * .35, '#ff9c93', 'rx=".4"');
+// Voiture vue du dessus, dessinée en 28 x 46 puis mise à la taille demandée.
+const CAISSE = 'M-9.8 -23 Q0 -24.4 9.8 -23 Q13 -22 13.3 -17 L13.9 -6 V10 L13.3 18.6 Q12.8 22.5 9.6 23 Q0 23.9 -9.6 23 Q-12.8 22.5 -13.3 18.6 L-13.9 10 V-6 L-13.3 -17 Q-13 -22 -9.8 -23 Z';
+function berline(c, toit = true) {
+  return pneus(14.7, [-17.5, 9]) + peint(CAISSE, c)
+    + trait('M-7.6 -21.4 Q-9.6 -15 -9.2 -10.5 M7.6 -21.4 Q9.6 -15 9.2 -10.5', '#0000003d', .9) + trait('M-4 -20.6 L-4.8 -12 M4 -20.6 L4.8 -12', '#ffffff3d', .8)
+    + [-1, 1].map(k => `<path d="M${13.4 * k} -8.6 l${3 * k} 1 l${-.4 * k} 2.8 l${-2.6 * k} -.6 z" fill="${c}" stroke="#0f172a99" stroke-width=".7"/>`).join('')
+    + (toit ? verre('M-11 -8.6 Q0 -13 11 -8.6 L11.4 12.8 Q0 17.6 -11.4 12.8 Z')
+      + `<path d="M-8.4 -3.6 Q0 -6 8.4 -3.6 L8.8 9 Q0 11 -8.8 9 Z" fill="${c}"/><path d="M-8.4 -3.6 Q0 -6 8.4 -3.6 L8.8 9 Q0 11 -8.8 9 Z" fill="url(#relief)" opacity=".75"/>` + trait('M-8.4 -3.6 L-10.8 -8.4 M8.4 -3.6 L10.8 -8.4 M-8.8 9 L-11.2 12.8 M8.8 9 L11.2 12.8 M-8.7 2.6 H-11.4 M8.7 2.6 H11.4', c, 1.3)
+      + trait('M-6.8 -8.4 L-3 -6.4 M1.4 -9.4 L5.4 -7.4', '#ffffff73', 1) : '')
+    + trait('M-13.7 3 H-11.8 M13.7 3 H11.8 M-9 19.4 Q0 21 9 19.4', '#0000004d', .8) + phare(-12.2, -22.2) + phare(6.6, -22.2) + stop(-11.9, 20.6) + stop(6.3, 20.6) + rect(-3, 21.4, 6, 1.8, '#f1f5f9', 'rx=".4"');
 }
-const caisse = (L, l, c, plus) => rect(-l + 3, -L + 4, 2 * l, 2 * L, '#0f172a40', 'rx="5"') + rect(-l, -L, 2 * l, 2 * L, c, 'rx="5" stroke="#0f172a99" stroke-width="1.4"') + rect(-l + 2.5, -L + 3, 2 * l - 5, 8, '#17233b', 'rx="2.5"') + plus;
-const gyro = y => `<g class="gyro">${rect(-11, y, 10, 6, '#3b82f6', 'rx="2"')}${rect(1, y, 10, 6, '#3b82f6', 'rx="2"')}</g>`;
+const carrosserie = (c, L, l, toit) => rect(-l + 2, -L + 4, 2 * l + 1, 2 * L, '#0f172a47', 'rx="8"') + `<g transform="scale(${+(l / 14).toFixed(3)} ${+(L / 23).toFixed(3)})">${berline(c, toit)}</g>`;
+// Grand véhicule : caisse, pare-brise, vitres de côté, rétroviseurs et feux.
+const caisse = (L, l, c, plus, cotes = true) => rect(-l + 3, -L + 4, 2 * l, 2 * L, '#0f172a47', 'rx="5"') + pneus(l + .7, [-L + 11, L - 20], 10) + bloque(-l, -L, 2 * l, 2 * L, 4.5, c)
+  + (cotes ? [-1, 1].map(k => rect(k < 0 ? -l : l - 1.8, -L + 13, 1.8, 2 * L - 20, 'url(#vitrage)', 'rx=".8"')).join('') : '') + verre(`M${-l + 1.8} ${-L + 10} Q0 ${-L + 7.6} ${l - 1.8} ${-L + 10} L${l - 2.6} ${-L + 3.2} Q0 ${-L + 1.4} ${-l + 2.6} ${-L + 3.2} Z`) + trait(`M${-l + 4} ${-L + 8} L${-l + 8} ${-L + 4}`, '#ffffff8c', 1.2)
+  + [-1, 1].map(k => rect(k < 0 ? -l - 2.6 : l + .2, -L + 4, 2.4, 5, '#14181f', 'rx="1"')).join('') + phare(-l + 1.4, -L - .2, 5, 2) + phare(l - 6.4, -L - .2, 5, 2) + stop(-l + 1.4, L - 1.8, 5, 2) + stop(l - 6.4, L - 1.8, 5, 2) + plus;
+const grille = (x, y, w, h) => rect(x, y, w, h, '#9aa5b4', 'rx="1.4" stroke="#475569" stroke-width=".7"') + trait(Array.from({ length: Math.floor(h / 2.4) - 1 }, (_, i) => `M${x + 1.6} ${(y + 2.4 * (i + 1)).toFixed(1)} H${x + w - 1.6}`).join(' '), '#5b6675', .8);
+const gyro = y => rect(-12, y - 1, 24, 8, '#1f2937', 'rx="2.5"') + `<g class="gyro">${rect(-11, y, 10, 6, '#3b82f6', 'rx="2"')}${rect(1, y, 10, 6, '#3b82f6', 'rx="2"')}</g>` + rect(-9, y + 1, 6, 1.4, '#ffffff8c', 'rx=".7"') + rect(3, y + 1, 6, 1.4, '#ffffff8c', 'rx=".7"');
 const ecrit = (y, taille, c, t) => `<text y="${y}" font-size="${taille}" font-weight="800" fill="${c}" text-anchor="middle">${t}</text>`;
+// Casque vu du dessus, visière vers l'avant ; pilote : épaules, bras tenant le guidon, casque.
+const casqueHaut = (y, r, c, visiere = '#0b1220') => `<ellipse cy="${y}" rx="${r}" ry="${r * 1.12}" fill="${c}" stroke="#0f172a" stroke-width="1"/><path d="M${-r * .78} ${y - r * .55} Q0 ${y - r * 1.5} ${r * .78} ${y - r * .55} Q0 ${y - r * .95} ${-r * .78} ${y - r * .55} Z" fill="${visiere}"/><ellipse cy="${y}" rx="${r}" ry="${r * 1.12}" fill="url(#rond)"/>`;
+const pilote = (y, haut, casque, guidon, large = 7.8, manche = haut) => trait(`M${-large + 1.6} ${y} Q${-large - 2.4} ${(y + guidon) / 2} ${-large + .2} ${guidon + 1}M${large - 1.6} ${y} Q${large + 2.4} ${(y + guidon) / 2} ${large - .2} ${guidon + 1}`, '#0f172a', 4.4) + trait(`M${-large + 1.6} ${y} Q${-large - 2.4} ${(y + guidon) / 2} ${-large + .2} ${guidon + 1}M${large - 1.6} ${y} Q${large + 2.4} ${(y + guidon) / 2} ${large - .2} ${guidon + 1}`, manche, 3.2)
+  + disque(-large + .2, guidon + .6, 1.7, '#1f2937') + disque(large - .2, guidon + .6, 1.7, '#1f2937') + peint(`M${-large} ${y - 1} Q${-large + .6} ${y - 4.6} 0 ${y - 4.8} Q${large - .6} ${y - 4.6} ${large} ${y - 1} Q${large - .6} ${y + 5.4} 0 ${y + 6.4} Q${-large + .6} ${y + 5.4} ${-large} ${y - 1} Z`, haut) + casque;
+const roue = (y, h, w = 3.8) => rect(-w / 2, y, w, h, '#14181f', `rx="${w / 2}"`) + rect(-w / 6, y + 1.5, w / 3, h - 3, '#4b5563', 'rx=".5"');
 // Trottinette électrique vue du dessus : planche, guidon, casque et gilet jaune.
-const trottinette = c => rect(-1.9, -20, 3.8, 9, NOIR, 'rx="1.9"') + rect(-1.9, 13, 3.8, 7, NOIR, 'rx="1.9"') + rect(-4.2, -12, 8.4, 28, c, 'rx="4" stroke="#0f172a99" stroke-width="1.3"') + trait('M-9 -11.5 H9', '#cbd5e1', 2.6)
-  + trait('M-5.5 1 L-7.5 -10.5 M5.5 1 L7.5 -10.5', '#f2c49b', 2.8) + '<ellipse cy="2.5" rx="7.6" ry="5.4" fill="#d8f23c" stroke="#0f172a" stroke-width="1.2"/>' + trait('M-6.4 5 H6.4', '#fff', 1.4) + '<circle r="4.9" fill="#111827" stroke="#fff" stroke-width="1.2"/>';
+const trottinette = c => rect(-3, -16, 8, 34, '#0f172a33', 'rx="4"') + roue(-20.5, 9, 3.6) + roue(12.5, 8, 3.6) + bloque(-4, -11, 8, 26, 3.4, c) + rect(-2.6, -7, 5.2, 19, '#1f2937', 'rx="1.6"') + trait('M0 -16 V-11', '#94a3b8', 2.4) + trait('M-9.4 -12 H9.4', '#cbd5e1', 2) + trait('M-10 -12 H-7 M7 -12 H10', '#111827', 3)
+  + pilote(3, '#d8f23c', trait('M-6.6 5.4 Q0 8.4 6.6 5.4', '#f8fafc', 1.5) + casqueHaut(1, 4.7, '#1f2937', '#64748b'), -12, 7.4, '#475569');
 const CORPS = {
   trottinette: () => trottinette('#14b8c4'),
   voiture: v => carrosserie(COUL[v.nom] || '#94a3b8', 23, 14),
-  bus: () => caisse(40, 15, '#0ea5a4', ecrit(-19, 9.5, '#fff', 'BUS') + rect(-9, -12, 18, 12, '#ffffff55', 'rx="2"') + rect(-9, 14, 18, 14, '#ffffff55', 'rx="2"')),
-  tram: () => caisse(50, 15, '#e5e7eb', rect(-15, -34, 30, 5, '#e11d74') + rect(-15, 36, 30, 5, '#e11d74') + rect(-15, -1.5, 30, 3, '#64748b') + trait('M-7 14 L0 20 L7 14 M0 20 V28', '#475569', 2) + ecrit(-15, 9.5, '#17233b', 'TRAM')),
-  pompiers: () => caisse(33, 15, '#e02424', gyro(-20) + rect(-6, 6, 12, 24, '#f1f5f9', 'rx="1"') + trait('M-6 11 H6 M-6 16 H6 M-6 21 H6 M-6 26 H6', '#64748b', 1.6) + rect(-15, -11, 30, 3, '#facc15')),
-  ambulance: () => caisse(29, 15, '#fff', gyro(-16) + rect(-15, -8, 30, 3, '#2563eb') + ecrit(5.5, 9, '#1d4ed8', 'SAMU') + `<path d="M-2.5 9 h5 v4 h4 v5 h-4 v4 h-5 v-4 h-4 v-5 h4 z" fill="#2563eb"/>`),
-  tracteur: () => [-15, 9].map(x => rect(x, 0, 6, 21, '#1f2937', 'rx="2"') + rect(x < 0 ? -12 : 7, -20, 5, 11, '#1f2937', 'rx="2"')).join('') + rect(-6, -22, 12, 26, '#d9480f', 'rx="3" stroke="#0f172a99"') + rect(-9, 0, 18, 18, '#f97316', 'rx="3" stroke="#0f172a99"') + rect(-6, 3, 12, 11, '#17233b', 'rx="2"') + rect(3, -15, 3, 6, '#374151'),
-  velo: () => '<g transform="scale(1.25)">' + rect(-1.6, -15, 3.2, 12, NOIR, 'rx="1.6"') + rect(-1.6, 4, 3.2, 12, NOIR, 'rx="1.6"') + trait('M0 -8 V8', '#f43f5e', 2.6) + trait('M-7 -7 H7', NOIR, 2.2) + trait('M-5 1 L-6 -6 M5 1 L6 -6', '#f2c49b', 2.6) + `<ellipse cy="3" rx="6.8" ry="5" fill="#f97316" stroke="#0f172a"/><circle r="4.8" fill="#fff" stroke="#0f172a"/>` + trait('M0 -3.5 V3.5 M-2.4 -2.6 V2.6 M2.4 -2.6 V2.6', '#64748b', 1) + '</g>'
+  bus: () => caisse(40, 15, '#0ea5a4', rect(-11.5, -27, 23, 59, '#ffffff24', 'rx="3"') + ecrit(-17, 9.5, '#fff', 'BUS') + grille(-8, -11, 16, 13) + grille(-8, 15, 16, 12) + trait('M-11 7 H11', '#ffffff59', 1)),
+  tram: () => caisse(50, 15, '#e5e7eb', rect(-15, -34, 30, 4, '#e11d74') + rect(-15, 37, 30, 4, '#e11d74') + rect(-13, -2.5, 26, 5, '#475569') + trait('M-13 -1 H13 M-13 1 H13', '#1f2937', .8) + grille(-7, -11, 14, 6) + trait('M-8 14 L0 21 L8 14 M0 21 V30 M-10 30 H10', '#334155', 1.8) + ecrit(-16, 9.5, '#17233b', 'TRAM')),
+  pompiers: () => caisse(33, 15, '#e02424', rect(-15, -11, 30, 2.6, '#f8d34a') + rect(-15, 28, 30, 2, '#f8d34a') + gyro(-21) + rect(-10.5, -5, 21, 31, '#b91c1c', 'rx="2" stroke="#7f1d1d" stroke-width=".8"') + rect(-6, -3, 12, 33, '#dfe5ec', 'rx="1" stroke="#64748b" stroke-width=".8"') + trait('M-4 -2 V29 M4 -2 V29', '#94a3b8', 1.6) + trait([1, 5.5, 10, 14.5, 19, 23.5].map(y => `M-4 ${y} H4`).join(' '), '#64748b', 1.4), false),
+  ambulance: () => caisse(29, 15, '#fbfdff', rect(-15, -8.6, 30, 2.6, '#2563eb') + rect(-15, 23, 30, 2.6, '#f8d34a') + gyro(-17) + ecrit(4.5, 9, '#1d4ed8', 'SAMU') + `<path d="M-2.4 8 h4.8 v3.8 h3.8 v4.8 h-3.8 v3.8 h-4.8 v-3.8 h-3.8 v-4.8 h3.8 z" fill="#2563eb"/>`, false),
+  tracteur: () => rect(-10, -17, 24, 40, '#0f172a40', 'rx="4"') + [-15.5, 8.5].map(x => rect(x, -1, 7, 22, '#14181f', 'rx="2.4"') + trait([2, 5.5, 9, 12.5, 16].map(y => `M${x + 1.4} ${y + 1.6} L${x + 3.5} ${y} L${x + 5.6} ${y + 1.6}`).join(' '), '#4b5563', 1.1)).join('') + [-11.6, 7].map(x => rect(x, -20, 4.6, 11, '#14181f', 'rx="1.8"')).join('') + trait('M-9 -14.5 H9 M-9 10 H9', '#475569', 2.6)
+    + bloque(-5.6, -22, 11.2, 25, 3, '#d9480f') + grille(-3.4, -20.4, 6.8, 6) + bloque(-9, -1, 18, 19.5, 3, '#f97316') + rect(-7, 1.4, 14, 14.4, 'url(#vitrage)', 'rx="2"') + rect(-6, 5, 12, 8, '#f97316', 'rx="1.6"') + trait('M-5 3 L-2 5', '#ffffff80', 1) + rect(3.4, -13, 2.6, 6, '#374151', 'rx="1"') + phare(-5, -22.6, 3, 1.6) + phare(2, -22.6, 3, 1.6),
+  velo: () => '<g transform="scale(1.25)">' + rect(-1.5, -14, 4.5, 29, '#0f172a2e', 'rx="2"') + roue(-15.2, 12, 2.4) + roue(4, 12, 2.4) + trait('M0 -9 V9', '#e11d48', 2) + trait('M-7.2 -7.4 Q0 -9.4 7.2 -7.4', '#1f2937', 1.7) + trait('M-3 5 L-3.4 -1 M3 5 L3.4 3', '#1e3a8a', 3.4)
+    + pilote(2.6, '#f97316', casqueHaut(.6, 4.4, '#f8fafc', '#cbd5e1') + trait('M-2 -3 Q-2.8 .6 -2 4.2 M2 -3 Q2.8 .6 2 4.2 M0 -3.6 V4.6', '#334155', 1), -7.6, 6.6, '#f2c49b') + '</g>'
 };
 // Tenue du garage : toutes les formes tiennent dans le gabarit de la voiture (23 x 14), pour ne rien changer aux trajets.
-const vitre = (x, y, l, h, r = 2.5) => rect(x, y, l, h, '#17233b', `rx="${r}"`);
-const feux = (l, L) => [-l + 1.5, l - 7].map(x => rect(x, -L + 1, 5.5, 3.2, '#fffbe0', 'rx="1.5"') + rect(x, L - 3.4, 5.5, 2.4, '#ff5a4d', 'rx="1"')).join('');
-const boite = (l, L, c, r = 4) => rect(-l + 2, -L + 3, 2 * l, 2 * L, '#0f172a40', `rx="${r}"`) + rect(-l, -L, 2 * l, 2 * L, c, `rx="${r}" stroke="#0f172a99" stroke-width="1.4"`);
-const deuxRoues = (c, large) => rect(-2.6, -21, 5.2, 13, NOIR, 'rx="2.6"') + rect(-2.6, 9, 5.2, 13, NOIR, 'rx="2.6"')
-  + `<path d="M${-large} -9 Q0 -17 ${large} -9 L${large - 1.5} 6 Q${large - 1} 15 0 17 Q${-large + 1} 15 ${-large + 1.5} 6 Z" fill="${c}" stroke="#0f172a99" stroke-width="1.4"/>` + trait('M-10 -11 H10', '#cbd5e1', 2.6) + trait('M-5.5 5 L-8 -9 M5.5 5 L8 -9', '#334155', 3.2);
+const fenetre = (x, y, l, h, r = 2) => rect(x, y, l, h, 'url(#vitrage)', `rx="${r}" stroke="#0b1220" stroke-width=".6"`);
+const feux = (l, L) => phare(-l + 1.5, -L + .6, 5.5, 2.8) + phare(l - 7, -L + .6, 5.5, 2.8) + stop(-l + 1.5, L - 3, 5.5, 2.4) + stop(l - 7, L - 3, 5.5, 2.4);
+const boite = (l, L, c, r = 4) => rect(-l + 2, -L + 3, 2 * l, 2 * L, '#0f172a47', `rx="${r}"`) + pneus(l + .7, [-L + 6, L - 15]) + bloque(-l, -L, 2 * l, 2 * L, r, c);
+const retros = y => [-16.4, 14].map(x => rect(x, y, 2.4, 4, '#14181f', 'rx="1"')).join('');
 const FORMES = {
   trottinette,
   citadine: c => carrosserie(c, 23, 14),
-  sport: c => [-17, 9].map(y => rect(-15, y, 30, 9, '#1f2937', 'rx="2"')).join('') + `<path d="M-9 -23 Q0 -26 9 -23 L13 -12 L11.5 0 L14 11 L13 21 H-13 L-14 11 L-11.5 0 L-13 -12 Z" fill="${c}" stroke="#0f172a99" stroke-width="1.4"/><path d="M-9 -6 Q0 -11 9 -6 L7.5 1 H-7.5 Z" fill="#17233b"/>` + rect(-14, 18, 28, 4, '#111827', 'rx="1.5"') + trait('M-9 -20 L-5 -21 M9 -20 L5 -21', '#fffbe0', 2.4),
-  cabriolet: c => carrosserie(c, 23, 14) + rect(-10, -2, 20, 17, '#7c4a2d', 'rx="4"') + [-8.5, 1.5].map(x => rect(x, 6, 7, 7, '#f0d9bd', 'rx="2"')).join('') + '<circle cx="-5" cy="1" r="3" fill="none" stroke="#111827" stroke-width="1.5"/>',
-  pickup: c => [-17, 9].map(y => rect(-15.5, y, 31, 9, '#1f2937', 'rx="2"')).join('') + boite(14, 23, c) + vitre(-11, -11, 22, 6) + rect(-11, 3, 22, 17, '#334155', 'rx="2"') + trait('M-7 6 V17 M0 6 V17 M7 6 V17', '#64748b', 1.4) + feux(14, 23),
-  van: c => boite(14, 23, c, 6) + vitre(-11, -19, 22, 7) + rect(-11, -8, 22, 27, '#ffffff38', 'rx="3"') + vitre(-14, -6, 2.4, 20, 1) + vitre(11.6, -6, 2.4, 20, 1) + feux(14, 23),
-  camion: c => rect(-14, -11, 28, 34, '#e2e8f0', 'rx="2" stroke="#0f172a99" stroke-width="1.4"') + trait('M-14 -3 H14 M-14 15 H14', '#94a3b8', 1.2) + boite(13, 7, c).replace(/<rect/g, '<rect transform="translate(0 -16)"') + vitre(-10, -20, 20, 5) + [-11.5, 6].map(x => rect(x, -23, 5.5, 2.6, '#fffbe0', 'rx="1.2"') + rect(x, 20.4, 5.5, 2.4, '#ff5a4d', 'rx="1"')).join(''),
-  bus: c => boite(14, 23, c, 4) + vitre(-12, -21, 24, 6) + vitre(-14, -12, 2.6, 30, 1) + vitre(11.4, -12, 2.6, 30, 1) + rect(-8, -12, 16, 6, '#ffffff66', 'rx="1.5"') + rect(-8, 13, 16, 6, '#ffffff66', 'rx="1.5"') + feux(14, 23),
-  moto: c => deuxRoues(c, 6) + '<circle cy="3" r="6" fill="#fff" stroke="#0f172a" stroke-width="1.4"/>' + `<path d="M-4 0 Q0 -4 4 0 Z" fill="#17233b"/>`,
-  scooter: c => rect(-2.4, -20, 4.8, 9, NOIR, 'rx="2.4"') + rect(-2.4, 11, 4.8, 9, NOIR, 'rx="2.4"') + `<path d="M-8 -12 Q0 -19 8 -12 L6 -6 H-6 Z" fill="${c}" stroke="#0f172a99" stroke-width="1.3"/>` + rect(-6.5, 0, 13, 16, c, 'rx="5" stroke="#0f172a99" stroke-width="1.3"') + rect(-5, -6, 10, 7, '#475569', 'rx="1.5"') + trait('M-10 -12 H10', '#cbd5e1', 2.4) + '<circle cy="4" r="5.6" fill="#ffd9a0" stroke="#0f172a" stroke-width="1.3"/><path d="M-5.6 4 A5.6 5.6 0 0 1 5.6 4 Z" fill="#111827"/>'
+  sport: c => rect(-11, -19, 27, 44, '#0f172a47', 'rx="8"') + pneus(15, [-17, 8.5], 10) + peint('M-8.4 -23.2 Q0 -26 8.4 -23.2 L12.8 -15 L13 -10 L11.4 0 L14 9 L13.4 20.6 Q0 23.6 -13.4 20.6 L-14 9 L-11.4 0 L-13 -10 L-12.8 -15 Z', c) + trait('M-4.4 -22.6 L-6 -9 M4.4 -22.6 L6 -9', '#0000004d', 1) + trait('M-8.4 -17.4 l2 4.6 M8.4 -17.4 l-2 4.6', '#0f172a', 1.8)
+    + verre('M-9.4 -6.4 Q0 -11.6 9.4 -6.4 L8.4 7.4 Q0 10 -8.4 7.4 Z') + `<path d="M-6.6 -1.6 Q0 -3.6 6.6 -1.6 L6.2 4.4 Q0 5.8 -6.2 4.4 Z" fill="${c}"/><path d="M-6.6 -1.6 Q0 -3.6 6.6 -1.6 L6.2 4.4 Q0 5.8 -6.2 4.4 Z" fill="url(#relief)"/>` + trait('M-5 11 H5 M-5.4 13.2 H5.4 M-5.8 15.4 H5.8', '#0f172a', 1.2) + retros(-7) + rect(-14.4, 18.4, 28.8, 3.4, '#14181f', 'rx="1.4"') + trait('M-9.6 -20.6 L-5.6 -22.4 M9.6 -20.6 L5.6 -22.4', '#fffbe6', 2) + stop(-11.4, 21.8, 6, 1.6) + stop(5.4, 21.8, 6, 1.6),
+  cabriolet: c => carrosserie(c, 23, 14, false) + `<path d="M-10.6 -4 Q0 -7 10.6 -4 L10.6 13.6 Q0 16.4 -10.6 13.6 Z" fill="#3b2314" stroke="#0f172a80" stroke-width=".8"/>` + verre('M-11 -8.6 Q0 -13 11 -8.6 L10.4 -5 Q0 -8 -10.4 -5 Z') + [-8.8, 1.4].map(x => bloque(x, 1, 7.4, 8.4, 2, '#e2b98c') + bloque(x + 1, 8, 5.4, 3, 1.3, '#c99a68')).join('') + '<circle cx="-5" cy="-1.4" r="2.8" fill="none" stroke="#0b1220" stroke-width="1.4"/>' + trait('M-9.6 14.4 Q0 17 9.6 14.4', '#1f2937', 2),
+  pickup: c => boite(14, 23, c) + verre('M-11.4 -10.4 Q0 -14 11.4 -10.4 L10.4 -5.4 Q0 -7.6 -10.4 -5.4 Z') + fenetre(-10, .4, 20, 2.4, 1) + retros(-10) + rect(-11.4, 4.6, 22.8, 15.6, '#1f2937', 'rx="1.4" stroke="#0f172a" stroke-width=".8"') + trait('M-8 6 V19 M-4 6 V19 M0 6 V19 M4 6 V19 M8 6 V19', '#4b5563', 1.2) + trait('M-6 -20 L-7 -12 M6 -20 L7 -12', '#0000003d', 1) + feux(14, 23),
+  van: c => boite(14, 23, c, 5.5) + verre('M-11.6 -13.4 Q0 -16.6 11.6 -13.4 L11 -19 Q0 -21.8 -11 -19 Z') + rect(-10.4, -9.4, 20.8, 27, '#ffffff21', 'rx="2.4"') + trait('M-7 -6 V14 M0 -6 V14 M7 -6 V14', '#0000001f', 1.2) + fenetre(-14, -9, 2, 9, .8) + fenetre(12, -9, 2, 9, .8) + retros(-17) + feux(14, 23),
+  camion: c => rect(-12, -19, 28, 45, '#0f172a47', 'rx="3"') + pneus(14.7, [-20, 1, 11]) + bloque(-14, -8, 28, 31, 1.8, '#e8edf3') + trait('M-14 -.4 H14 M-14 7.2 H14 M-14 14.8 H14', '#94a3b8', .9) + rect(-9, -11, 18, 4, '#334155') + bloque(-13, -23, 26, 13.4, 3.4, c) + verre('M-11 -16.6 Q0 -18.8 11 -16.6 L10.4 -20.4 Q0 -22.4 -10.4 -20.4 Z') + retros(-19) + grille(-4, -14.6, 8, 4) + phare(-11.5, -23.4, 5, 2.2) + phare(6.5, -23.4, 5, 2.2) + stop(-11.5, 20.8, 5, 2) + stop(6.5, 20.8, 5, 2),
+  bus: c => boite(14, 23, c, 3.6) + verre('M-12 -16.4 Q0 -18 12 -16.4 L11.6 -21 Q0 -22.4 -11.6 -21 Z') + fenetre(-14, -13, 1.9, 32, .7) + fenetre(12.1, -13, 1.9, 32, .7) + rect(-9.6, -13, 19.2, 32, '#ffffff24', 'rx="2"') + grille(-7, -11, 14, 7) + grille(-7, 11, 14, 6) + retros(-21) + feux(14, 23),
+  moto: c => rect(-4, -17, 11, 36, '#0f172a33', 'rx="5"') + roue(-22, 14, 5) + roue(9, 13, 5.6) + trait('M4.6 7 V17', '#cbd5e1', 2.6) + trait('M-6 9 L-6.4 2 M6 9 L6.4 2', '#111827', 4) + peint('M-3.4 -15.6 Q0 -18.4 3.4 -15.6 L5.8 -9 L4.8 0 L3.6 11 Q0 17.4 -3.6 11 L-4.8 0 L-5.8 -9 Z', c) + verre('M-3 -13.4 Q0 -16.4 3 -13.4 L2.2 -10.4 Q0 -11.6 -2.2 -10.4 Z') + trait('M-10.4 -9.6 Q0 -12.6 10.4 -9.6', '#1f2937', 2) + trait('M-10.6 -9.6 l-1.6 -2.6 M10.6 -9.6 l1.6 -2.6', '#1f2937', 1.4) + phare(-1.8, -17.6, 3.6, 2) + stop(-2, 15, 4, 1.6)
+    + pilote(4.4, '#293241', casqueHaut(2, 5.6, '#fff'), -9.6, 8.2),
+  scooter: c => rect(-5, -14, 14, 34, '#0f172a33', 'rx="5"') + roue(-20.5, 9, 4.4) + roue(12, 9, 4.8) + peint('M-3.6 -15.6 Q0 -18 3.6 -15.6 L7.6 -10.6 L6.4 -6.4 H-6.4 L-7.6 -10.6 Z', c) + rect(-5, -6.6, 10, 8, '#374151', 'rx="1.4"') + bloque(-6.4, 0, 12.8, 17, 4.6, c) + trait('M-10 -11.6 Q0 -13.6 10 -11.6', '#1f2937', 2) + trait('M-9.6 -12 l-1.4 -2.6 M9.6 -12 l1.4 -2.6', '#1f2937', 1.3) + phare(-2, -17, 4, 2) + stop(-2.4, 15.4, 4.8, 1.6)
+    + pilote(5, '#64748b', casqueHaut(2.8, 5.3, '#fbbf24', '#0b1220'), -11.4, 7.8)
 };
 const BANDES = '<path d="M-5.5 -22 V22 M5.5 -22 V22" stroke="#fff" stroke-width="2.6" opacity=".9"/>';
 const TAGS = { // dessinés dans un carré de 12, posé sur le capot
@@ -570,12 +604,14 @@ const LOOKS = [
   { peau: '#f6d3b3', poil: '#e5e7eb', haut: '#7c3aed', bas: '#475569', ech: 1.1, chignon: true, canne: true }
 ];
 function personnage(k) {
-  const membre = (cls, x, y, len, w, c) => `<rect class="${cls}" x="${x - w / 2}" y="${y}" width="${w}" height="${len}" rx="${w / 2}" fill="${c}"/>`;
-  return `<g transform="scale(${k.ech}) translate(0 -15)" stroke="#0f172a" stroke-width="1"><ellipse cy="18" rx="9" ry="2.5" fill="#0004" stroke="none"/>
-    ${membre('leg l1', -3, 6, 12, 5, k.bas)}${membre('leg l2', 3, 6, 12, 5, k.bas)}${k.sac ? `<rect x="-9" y="-6" width="18" height="13" rx="4" fill="${k.sac}"/>` : ''}
-    ${membre('arm a1', -7.5, -5, 11, 4, k.haut)}${membre('arm a2', 7.5, -5, 11, 4, k.haut)}${k.canne ? '<path d="M9 18 V4 Q9 1 12 2" stroke="#78350f" stroke-width="2" fill="none"/>' : ''}
-    <rect x="-6" y="-7" width="12" height="16" rx="5" fill="${k.haut}"/>${k.chignon ? `<circle cy="-21" r="3.5" fill="${k.poil}"/>` : ''}<circle cy="-13" r="6.5" fill="${k.peau}"/>
-    <path d="M-6.5 -13 A6.5 6.5 0 0 1 6.5 -13 Q3 -17 0 -16 Q-3 -17 -6.5 -13 Z" fill="${k.poil}"/><g fill="#0f172a" stroke="none"><circle cx="-2.2" cy="-12" r=".9"/><circle cx="2.2" cy="-12" r=".9"/></g></g>`;
+  const jambe = (cls, x) => `<g class="${cls}"><path d="M${x - 2.6} 5 H${x + 2.6} L${x + 2} 17 H${x - 2} Z" fill="${k.bas}"/><path d="M${x - 2.2} 16 H${x + 2.2} L${x + 2.8} 18.8 Q${x} 19.8 ${x - 2.8} 18.8 Z" fill="#1f2937"/></g>`;
+  const bras = (cls, x) => `<g class="arm ${cls}"><rect x="${x - 1.9}" y="-6" width="3.8" height="11" rx="1.9" fill="${k.haut}"/><circle cx="${x}" cy="5.8" r="1.7" fill="${k.peau}"/></g>`;
+  return `<g transform="scale(${k.ech}) translate(0 -15)" stroke="#0f172a" stroke-width=".8"><ellipse cy="18.6" rx="9" ry="2.4" fill="#0004" stroke="none"/>
+    ${jambe('leg l1', -2.9)}${jambe('leg l2', 2.9)}${k.sac ? `<rect x="-8.4" y="-7" width="16.8" height="14" rx="3.6" fill="${k.sac}"/>` : ''}
+    ${bras('a1', -7.4)}${bras('a2', 7.4)}${k.canne ? '<path d="M9 18 V6 Q9 3 12 4" stroke="#78350f" stroke-width="1.8" fill="none"/>' : ''}
+    <path d="M-2.2 -9 H2.2 V-6 H-2.2 Z" fill="${k.peau}" stroke="none"/><path d="M-6.6 -5 Q-5.6 -8 -2.4 -8 Q0 -6 2.4 -8 Q5.6 -8 6.6 -5 L5.6 8 Q0 9.4 -5.6 8 Z" fill="${k.haut}"/><path d="M-6.6 -5 Q-5.6 -8 -2.4 -8 Q0 -6 2.4 -8 Q5.6 -8 6.6 -5 L5.6 8 Q0 9.4 -5.6 8 Z" fill="url(#volume)" stroke="none"/><path d="M0 -6.8 V8" stroke="#0000003d" fill="none"/>
+    ${k.chignon ? `<circle cy="-21.4" r="2.9" fill="${k.poil}"/>` : ''}<ellipse cy="-13.4" rx="4.9" ry="5.7" fill="${k.peau}"/><ellipse cy="-13.4" rx="4.9" ry="5.7" fill="url(#peau)" stroke="none"/>
+    <path d="M-5.2 -12.4 Q-6.4 -20 0 -20 Q6.4 -20 5.2 -12.4 Q4.4 -16 2.2 -16.6 Q-2 -15.4 -4 -16.4 Q-4.8 -14.6 -5.2 -12.4 Z" fill="${k.poil}"/><g fill="#0f172a" stroke="none"><circle cx="-1.8" cy="-13" r=".75"/><circle cx="1.8" cy="-13" r=".75"/></g><path d="M-1.5 -10.2 Q0 -9.2 1.5 -10.2" fill="none" stroke="#7c2d12" stroke-width=".8"/></g>`;
 }
 const coche = (x, y) => `<g class="ok" transform="translate(${x} ${y})"><circle r="8.5" fill="#16a34a" stroke="#fff" stroke-width="1.5"/>${trait('M-4 0 l3 3 5 -6', '#fff', 2.4)}</g>`;
 
@@ -607,6 +643,6 @@ function dessiner(svg, s) {
   return els;
 }
 
-root.Dessin = { dessiner, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => type === 'danger' ? triangle('') : PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
+root.Dessin = { dessiner, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => type === 'danger' ? triangle('') : PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), arbre, sapin, maison, immeuble, TOITS, IMMEUBLES, graine, peint, bloque, casqueHaut, tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
 if (typeof module !== 'undefined') module.exports = root.Dessin;
 })(typeof window !== 'undefined' ? window : globalThis);

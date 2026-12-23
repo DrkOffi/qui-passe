@@ -75,6 +75,11 @@ button{cursor:pointer;touch-action:manipulation}
 #decompte{position:absolute;inset:0;display:none;place-items:center;background:#101a3399;font-size:clamp(70px,25vw,130px);font-weight:800;letter-spacing:-3px;color:var(--jaune);-webkit-text-stroke:10px var(--nuit);paint-order:stroke fill;pointer-events:none;z-index:4}
 #decompte.on{display:grid}
 #decompte.mot{font-size:clamp(50px,17vw,84px);letter-spacing:-1px}
+/* Main qui montre quoi toucher, quand le joueur n'a encore rien fait */
+#aide{position:absolute;inset:0;display:none;pointer-events:none;z-index:3}
+#aide.on{display:block}
+#aideTxt{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:var(--jaune);color:var(--nuit);border-radius:99px;padding:8px 18px;font-size:18px;font-weight:800;text-align:center;box-shadow:0 4px 12px #0007}
+#aideMain{position:absolute;left:-26px;top:-4px;width:52px;font-style:normal;font-size:46px;line-height:1;text-align:center;transform-origin:50% 0;filter:drop-shadow(0 3px 3px #0009)}
 /* Consigne, puis courte explication : place réservée sous le plateau */
 #consigne{position:relative;height:calc(40px + var(--b));font-size:15px;font-weight:600;line-height:1.15;text-align:center}
 #hint,#bref{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 10px var(--b)}
@@ -163,7 +168,12 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 #accueil .btn:not(.geant){font-size:17px;padding:9px 12px}
 #accueil #duel .btn{padding:10px 12px}
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:320px}
-#accueil .trio .btn{font-size:14.5px;line-height:1.15;padding:8px 3px;min-height:52px}
+#accueil .trio{grid-template-columns:1.25fr 1.1fr .95fr 52px;gap:7px;width:calc(100% + 32px);margin-inline:-16px;max-width:372px;align-items:center}
+#accueil .trio .btn{font-size:14.5px;line-height:1.15;padding:8px 2px;min-height:52px}
+#disqueBtn{width:52px;height:52px;border:0;border-radius:50%;padding:0;background:none;filter:drop-shadow(0 4px 5px #0009)}
+#disqueBtn svg,#mqDisque svg,#mqListe svg{display:block;width:100%}
+.tourne svg{animation:disque 2.4s linear infinite}
+@keyframes disque{to{transform:rotate(1turn)}}
 #accueil .trio small{font-size:12.5px;white-space:nowrap}
 #reglages{position:absolute;top:calc(8px + var(--h));left:8px;background:#101a33b3;font-size:22px}
 /* Feuilles : tableau des scores, mode validation */
@@ -201,6 +211,36 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 #vSituation{width:100%;height:48px;border-radius:12px;border:2px solid var(--nuit3);background:var(--nuit);color:#fff;font:600 16px Rubik,system-ui,sans-serif;padding:0 8px}
 #vErr{color:#ffb27a;font-weight:600;font-size:15px;min-height:22px}
 #validation .sur{background:var(--rouge);box-shadow:0 5px 0 #7f1d1d}
+/* Réglages et musiques */
+#options.on{justify-content:safe center;gap:16px;background:linear-gradient(#1b2f63,#101a33 60%)}
+#sons{display:grid;gap:4px;width:100%;max-width:340px;background:var(--nuit2);border-radius:18px;padding:14px 16px 8px}
+#sons label{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700}
+#sons b{color:var(--jaune);font-size:16px;font-variant-numeric:tabular-nums}
+#sons input{-webkit-appearance:none;appearance:none;width:100%;height:46px;margin:0;background:none;touch-action:none}
+#sons input::-webkit-slider-runnable-track{height:12px;border-radius:9px;background:linear-gradient(90deg,var(--jaune) var(--plein,50%),var(--nuit3) 0)}
+#sons input::-moz-range-track{height:12px;border-radius:9px;background:linear-gradient(90deg,var(--jaune) var(--plein,50%),var(--nuit3) 0)}
+#sons input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-9px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 6px #0009}
+#sons input::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0}
+#oValid{min-height:44px;border:0;background:none;color:var(--doux);font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+#musiques.on{gap:10px;background:linear-gradient(#3b1d6e,#101a33 45%)}
+#musiques>*{flex:none;width:100%;max-width:360px}
+#musiques .tete{display:flex;justify-content:space-between;align-items:center}
+#musiques h2{font-size:25px}
+#mqPieces{font-size:19px;background:var(--nuit);border-radius:99px;padding:6px 14px}
+#mqEcoute{display:grid;grid-template-columns:min(26vw,15dvh) 1fr;gap:16px;align-items:center;text-align:left}
+#mqTitre{display:block;font-size:22px;line-height:1.15}
+#mqGenre{color:var(--doux);font-size:15px}
+#musiques>#mqListe{flex:0 1 auto;min-height:0;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mqListe button{display:grid;grid-template-columns:40px 1fr;column-gap:9px;align-items:center;text-align:left;border:0;border-radius:14px;padding:8px;min-height:62px;background:var(--nuit2);color:#fff}
+#mqListe svg{grid-row:span 2}
+#mqListe span{font-size:14.5px;font-weight:700;line-height:1.15;align-self:end}
+#mqListe small{font-size:13px;color:var(--doux);align-self:start}
+#mqListe [aria-pressed=true]{outline:3px solid var(--jaune);outline-offset:-3px}
+#mqMessage{font-size:15px;min-height:22px;line-height:1.3}
+#musiques .duo{max-width:360px}
+#musiques .duo:has(#mqAcheter[style*=none]){grid-template-columns:1fr}
+#musiques .btn{max-width:none;padding:12px 4px}
+#mqAcheter{font-size:clamp(13px,3.7vw,15px);white-space:nowrap}
 /* Garage */
 #garage.on{gap:10px;background:linear-gradient(#1b2f63,#101a33 45%)}
 #garage>*{flex:none;width:100%;max-width:360px}
@@ -408,4 +448,4 @@ textarea{display:none;width:100%;max-width:340px;border-radius:12px;background:#
 textarea.on{display:block}
 @media (max-height:700px){#over{gap:9px;padding-top:calc(12px + var(--h));padding-bottom:calc(14px + var(--b))}#overTitre{font-size:min(22vw,84px)}#over.victoire #couronne{width:128px}#oCouronnes{font-size:30px}#oSous{font-size:18px}.scoreFin{font-size:38px}#over .banner{padding:7px 12px}#oRegle{padding:9px 12px;font-size:14px}}
 @media (max-height:600px){.small{display:none}.ov{gap:9px}}
-@media (prefers-reduced-motion:reduce){.losange,.geant,#main,#overTitre,.halo,#tbar.urgent,#over.victoire::before{animation:none}#revanche.appel{animation:arrive .1s .5s both!important}}
+@media (prefers-reduced-motion:reduce){.losange,.geant,#main,.tourne svg,#overTitre,.halo,#tbar.urgent,#over.victoire::before{animation:none}#revanche.appel{animation:arrive .1s .5s both!important}}

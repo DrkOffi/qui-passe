@@ -60,7 +60,7 @@ function cadrer() {
 new ResizeObserver(() => { cadrer(); if (S.phase === 'tuto') placerBulle(); }).observe($('stage'));
 
 function montrer(s) {
-  tour++;
+  tour++; cacherAide();
   Object.assign(S, { cur: Jeu.garage ? Jeu.garage.habiller(JSON.parse(JSON.stringify(s))) : JSON.parse(JSON.stringify(s)), k: 0, vertA: 0, courses: [] });
   if (S.phase === 'play' && S.valid?.i == null) Object.assign(S.cur, Dessin.monde(S.score)); // un nouveau monde tous les 20 000 points
   const choix = s.mode === 'choix';
@@ -130,15 +130,26 @@ function basculerFeux() {
 }
 
 /* ---------- Sons ---------- */
-let audio = null, sortie = null, muet = lire('muet') === '1';
+let audio = null, sortie = null, general = null, muet = lire('muet') === '1';
+// Deux volumes, de 0 à 100 (⚙️ de l'accueil et pause) : le son général règle tout, la musique seulement la musique (musique.js).
+const VOLUMES = { son: 100, musique: 60 }, volume = cle => { const v = lire(cle); return v !== null && v !== '' && +v >= 0 && +v <= 100 ? +v : VOLUMES[cle]; };
+const regler = () => { if (general) general.gain.setTargetAtTime(muet ? 0 : (volume('son') / 100) ** 1.6, audio.currentTime, 0.02); Jeu.musique?.regler(); };
 const chut = () => { try { speechSynthesis.cancel(); } catch (e) {} };
-function afficherSon() { $('mute').textContent = muet ? '🔇' : '🔊'; $('mute').setAttribute('aria-label', muet ? 'Remettre le son' : 'Couper le son'); }
+function afficherSon() {
+  $('mute').textContent = muet ? '🔇' : '🔊'; $('mute').setAttribute('aria-label', muet ? 'Remettre le son' : 'Couper le son');
+  for (const [cle, id] of [['son', 'volSon'], ['musique', 'volMusique']]) { $(id).value = volume(cle); $(id).style.setProperty('--plein', volume(cle) + '%'); $(id + 'Txt').textContent = muet ? 'coupé' : volume(cle) + ' %'; }
+}
 afficherSon();
-$('mute').onclick = () => { muet = !muet; garder('muet', muet ? '1' : '0'); afficherSon(); if (muet) chut(); };
+$('mute').onclick = () => { muet = !muet; garder('muet', muet ? '1' : '0'); afficherSon(); regler(); if (muet) chut(); };
+// Bouger une barre remet le son s'il était coupé.
+for (const [cle, id] of [['son', 'volSon'], ['musique', 'volMusique']]) {
+  $(id).oninput = () => { garder(cle, $(id).value); if (muet) { muet = false; garder('muet', '0'); } afficherSon(); regler(); };
+  $(id).onchange = () => { if (cle === 'son') sonBravo(); }; // un essai, au volume choisi
+}
 // Les navigateurs n'autorisent le son qu'après un geste du joueur.
 document.addEventListener('pointerdown', () => {
   try {
-    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); sortie = audio.createDynamicsCompressor(); sortie.connect(audio.destination); } // évite la saturation
+    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); sortie = audio.createDynamicsCompressor(); general = audio.createGain(); sortie.connect(general); general.connect(audio.destination); regler(); } // le compresseur évite la saturation
     if (audio.state === 'suspended') audio.resume();
   } catch (e) {}
 }, true);
@@ -180,7 +191,7 @@ const sonBoum = () => { bruit(1.2, 0.7, 'lowpass', 3500, 90); note(130, 0, 0.9, 
 function dire(txt) {
   chut();
   if (muet || !window.speechSynthesis) return;
-  try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.05; speechSynthesis.speak(u); } catch (e) {}
+  try { const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.05; u.volume = volume('son') / 100; speechSynthesis.speak(u); } catch (e) {}
 }
 const vibrer = motif => { try { navigator.vibrate && navigator.vibrate(motif); } catch (e) {} };
 
@@ -248,10 +259,10 @@ function ecran(id) { // affiche un écran, ou aucun
   for (const e of document.querySelectorAll('.ov')) e.classList.toggle('on', e.id === id);
   for (const e of ['tuto', 'bombe', 'decompte']) $(e).classList.remove('on');
   $('app').classList.toggle('surAccueil', id === 'accueil');
-  reserve = 0; S.pause = false; chut();
+  reserve = 0; S.pause = false; chut(); cacherAide(); Jeu.musique?.ecran(id);
 }
 function nouvellePartie(seed, vs = null) {
-  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, mortSubite: false, valid: null, defi: null, pieces: 0 });
+  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, aTouche: false, mortSubite: false, valid: null, defi: null, pieces: 0 });
   $('app').classList.remove('enValid'); $('bonus').getAnimations().forEach(a => a.cancel());
   ecran(null); expliquer('');
 }
@@ -276,6 +287,7 @@ function toucher(id) {
   if (S.phase !== 'play' && !S.essai || S.pause || S.cur.mode === 'choix') return;
   const v = vehiculeDe(id);
   if (!v || v.passe) return;
+  S.aTouche = true; cacherAide();
   const attendu = S.cur.order[S.k];
   if (id !== attendu) return rate('💥 Accident !', [[v, 1], [vehiculeDe(attendu), 1]]);
   const attente = partir(v, allureDe());
@@ -283,6 +295,17 @@ function toucher(id) {
   S.k++;
   if (S.k === S.cur.order.length) Jeu.vie?.saluer(v), reussi(attente + (v.type === 'pieton' ? 950 : 800) / allureDe()); else basculerFeux();
 }
+// Partie commencée, moitié du temps passée et aucun véhicule touché : une main passe sur chacun. Elle les montre tous, dans un ordre au hasard, pour ne pas souffler la réponse.
+let aide = null;
+function aider() {
+  if (S.aTouche || aide || S.phase !== 'play' || S.duel || S.valid?.i != null || S.cur.mode === 'choix') return;
+  const cadre = $('stage').getBoundingClientRect(), pieton = S.cur.v.some(v => v.type === 'pieton'), lieux = melange(S.cur.v, Math.random).map(v => { const r = v.el.getBoundingClientRect(); return [Math.min(cadre.width - 28, Math.max(28, r.left + r.width / 2 - cadre.left)), Math.min(cadre.height - 60, Math.max(20, r.top + r.height / 2 - cadre.top))]; });
+  $('aideTxt').textContent = pieton ? 'Touche les véhicules et le piéton !' : 'Touche les véhicules !';
+  $('aide').classList.add('on'); vibrer(30);
+  const doigt = $('aideMain'), n = lieux.length, a = (p, e) => `translate(${p[0].toFixed(0)}px,${p[1].toFixed(0)}px) scale(${e})`;
+  aide = doigt.animate(lieux.flatMap((p, i) => [{ transform: a(p, 1), offset: i / n }, { transform: a(p, 0.8), offset: (i + 0.35) / n }, { transform: a(p, 1), offset: (i + 0.6) / n }]).concat({ transform: a(lieux[0], 1), offset: 1 }), { duration: 750 * n, iterations: Infinity });
+}
+function cacherAide() { if (!aide) return; aide.cancel(); aide = null; $('aide').classList.remove('on'); }
 function rebond(v) {
   if (!calme.matches) v.el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 230, composite: 'add' });
 }
@@ -315,7 +338,7 @@ function reussi(ms) {
 }
 // Vie perdue. `mobiles` : [véhicule, allure, dépassement forcé], lancés ensemble jusqu'au choc.
 function rate(titre, mobiles = []) {
-  expliquer('');
+  expliquer(''); cacherAide();
   if (S.essai) return Jeu.duel.essai(false);
   S.phase = 'anim';
   const s = S.cur;
@@ -385,6 +408,7 @@ function pas() {
     const demi = Math.ceil(S.sTime * 2);
     if (t >= S.gel && !S.valid?.fige) S.sTime -= dt, Jeu.vie?.presser();
     if (S.sTime > 0 && S.sTime < 2 && Math.ceil(S.sTime * 2) < demi) note(demi % 2 ? 1250 : 950, 0, 0.04, 0.13, 'square');
+    if (S.sTime < S.limit / 2) aider();
     bandeau();
     if (S.sTime <= 0) rate('⏱ Trop lent !');
   } else if (S.phase === 'carte' && S.duel) {
@@ -396,8 +420,11 @@ function horloge() { pas(); requestAnimationFrame(horloge); }
 requestAnimationFrame(horloge);
 
 /* ---------- Pause ---------- */
-function pause() { if (!['play', 'anim'].includes(S.phase) || S.pause) return; S.pause = true; textesPause('Pause', '', 'REPRENDRE', 'ACCUEIL'); }
-function textesPause(...textes) { ['pauseTitre', 'pauseTxt', 'reprendre', 'quitter'].forEach((id, i) => { $(id).textContent = textes[i]; }); $('pause').classList.add('on'); }
+function pause() { if (!['play', 'anim'].includes(S.phase) || S.pause) return; S.pause = true; cacherAide(); textesPause('Pause', '', 'REPRENDRE', 'ACCUEIL'); }
+function textesPause(...textes) { ['pauseTitre', 'pauseTxt', 'reprendre', 'quitter'].forEach((id, i) => { $(id).textContent = textes[i]; }); $('reprendre').before($('sons')); $('pause').classList.add('on'); }
+/* ---------- Réglages : les deux volumes, les musiques, le mode validation ---------- */
+$('reglages').onclick = () => { tour++; S.phase = 'options'; $('oDisque').before($('sons')); ecran('options'); };
+$('oFermer').onclick = () => accueil();
 $('pauseBtn').onclick = () => { if (S.duel) Jeu.duel.sortie(); else pause(); };
 $('reprendre').onclick = () => { S.pause = false; $('pause').classList.remove('on'); };
 $('quitter').onclick = () => { if (S.duel) Jeu.duel.abandonner(); else accueil(); };
@@ -609,7 +636,7 @@ window.QP = {
   // Affiche une situation précise, hors partie.
   show(id) { Jeu.duel?.quitter(); nouvellePartie(0); S.seq = null; jouer([...SC, ...SUITE, ...EXPERT].find(s => s.id === id) || id); }
 };
-Object.assign(Jeu, { $, S, SC, serie, seuil, DERNIER, debutNiveau, jouer, sonNiveau, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
+Object.assign(Jeu, { sons: { contexte: () => audio, sortie: () => sortie, volume, coupe: () => muet }, $, S, SC, serie, seuil, DERNIER, debutNiveau, jouer, sonNiveau, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
   battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, melange, commencer, sonFin, sonBoum, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause });
 accueil();
 })();

@@ -23,13 +23,33 @@ const bouton = (txt, f, cls = 'btn') => { const b = document.createElement('butt
 const svg = (vb, contenu = '') => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', vb); e.innerHTML = contenu; return e; };
 
 /* ---------- 1. La sortie de soirée ---------- */
-const TETES = [['Lina', '#f0c39e', '#6d33d6'], ['Tom', '#c98f62', '#2f6fe4'], ['Inès', '#e5ae84', '#e07b1a'], ['Sam', '#8a5a3b', '#17936b'], ['Jade', '#f3d0b0', '#d6336c'], ['Hugo', '#b57a50', '#0f9fb5'], ['Awa', '#6f4530', '#e2b100'], ['Léo', '#eebf98', '#64748b']];
-const tete = (p, h) => `<svg viewBox="0 0 60 56" aria-hidden="true"><path d="M8 56q2-16 22-16t22 16z" fill="${h}"/><circle cx="30" cy="25" r="16" fill="${p}"/><path d="M13 23q2-18 17-18t17 18q-8-9-17-9t-17 9z" fill="#2b1c14"/><circle cx="24" cy="26" r="2" fill="#0b1226"/><circle cx="36" cy="26" r="2" fill="#0b1226"/><path d="M24 33q6 4 12 0" stroke="#0b1226" stroke-width="2" fill="none"/></svg>`;
+const TETES = [['Lina', '#f0c39e', '#6d33d6', 'long', '#4a2c1a'], ['Tom', '#c98f62', '#2f6fe4', 'court', '#1f1510'], ['Inès', '#e5ae84', '#e07b1a', 'long', '#1d1410'], ['Sam', '#8a5a3b', '#17936b', 'ras', '#17100c'], ['Jade', '#f3d0b0', '#d6336c', 'chignon', '#a5622a'], ['Hugo', '#b57a50', '#0f9fb5', 'court', '#2b1c14'], ['Awa', '#6f4530', '#e2b100', 'boucles', '#120c09'], ['Léo', '#eebf98', '#64748b', 'court', '#b98a4a']];
+// Un visage de face, dans un carré de 60 x 56 : peau, vêtement, coupe, couleur des cheveux.
+const face = (p, h, coupe = 'court', poil = '#2b1c14') => (coupe === 'long' ? `<path d="M12.5 24Q12 5 30 5T47.5 24Q48 38 45 46Q38 49 36 40H24Q22 49 15 46Q12 38 12.5 24Z" fill="${poil}"/>` : coupe === 'boucles' ? [[15, 19], [13, 28], [18, 11], [26, 7], [35, 7], [42, 11], [45, 19], [47, 28]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="${poil}"/>`).join('') : coupe === 'chignon' ? `<circle cx="30" cy="6" r="6" fill="${poil}"/>` : '')
+  + `<path d="M5 56Q6 44 18 42Q24 41 25 37H35Q36 41 42 42Q54 44 55 56Z" fill="${h}"/><path d="M5 56Q6 44 18 42Q24 41 25 37H35Q36 41 42 42Q54 44 55 56Z" fill="url(#volume)"/><path d="M24.6 33H35.4V40Q30 47 24.6 40Z" fill="${p}"/><path d="M24.6 35Q30 41 35.4 35V38.4Q30 43 24.6 38.4Z" fill="#4a1d0a" opacity=".28"/>`
+  + `<ellipse cx="16.6" cy="25" rx="2.6" ry="3.8" fill="${p}"/><ellipse cx="43.4" cy="25" rx="2.6" ry="3.8" fill="${p}"/><path d="M17 20Q17 9 30 9T43 20Q43.6 30 38 35Q34 38.6 30 38.6T22 35Q16.4 30 17 20Z" fill="${p}"/><path d="M17 20Q17 9 30 9T43 20Q43.6 30 38 35Q34 38.6 30 38.6T22 35Q16.4 30 17 20Z" fill="url(#peau)"/>`
+  + [24, 36].map(x => `<ellipse cx="${x}" cy="23.6" rx="3" ry="2.1" fill="#fff"/><circle cx="${x}" cy="23.7" r="1.7" fill="#4a2f1b"/><circle cx="${x}" cy="23.7" r=".9" fill="#0b1226"/><circle cx="${x + .6}" cy="23" r=".5" fill="#fff"/><path d="M${x - 3.2} 23Q${x} 20.4 ${x + 3.2} 23" stroke="#0b1226" stroke-width=".8" fill="none"/><path d="M${x - 3.4} 19.4Q${x} 17.6 ${x + 3.4} 19.2" stroke="${poil}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`).join('')
+  + '<path d="M30 24Q28.4 28.4 29 29Q30 29.8 31.4 29" stroke="#4a1d0a" stroke-opacity=".5" stroke-width="1" fill="none" stroke-linecap="round"/><path d="M25.4 32Q30 35.8 34.6 32Q30 33.4 25.4 32Z" fill="#a8434a" stroke="#7a2c30" stroke-width=".6"/>'
+  + (coupe === 'ras' ? `<path d="M16.8 20Q16.6 7.4 30 7.4T43.2 20Q42 13.6 38 12.6Q30 10.6 22 12.6Q18 13.6 16.8 20Z" fill="${poil}"/>` : coupe === 'court' ? `<path d="M16.4 22Q13.6 6 30 5Q46.4 5 43.6 22Q42.6 16.4 40 14.6Q33 15.4 25.6 12Q20 15 18.4 16.6Q17 18.4 16.4 22Z" fill="${poil}"/><path d="M22 8.6Q29 5.6 36 8" stroke="#fff" stroke-opacity=".25" stroke-width="1.6" fill="none" stroke-linecap="round"/>` : `<path d="M16.2 25Q13.4 6 30 5.6Q46.6 6 43.8 25Q43.6 17 37.6 13Q28 18 20.4 16.6Q17 19 16.2 25Z" fill="${poil}"/><path d="M21 10Q28 6.6 36 8.8" stroke="#fff" stroke-opacity=".25" stroke-width="1.6" fill="none" stroke-linecap="round"/>`);
+// Ville la nuit : ciel, étoiles, lune ou soleil, immeubles aux fenêtres allumées, vus de face.
+function horizon(jour, sol = 170, astre = 300, haut = 40) {
+  const r = Dessin.graine('nuit'); let s = `<defs><linearGradient id="ciel${jour ? 'J' : 'N'}" x2="0" y2="1"><stop offset="0" stop-color="${jour ? '#3f78c9' : '#0a1024'}"/><stop offset="1" stop-color="${jour ? '#f3c9a0' : '#33407a'}"/></linearGradient></defs><rect width="360" height="170" fill="url(#ciel${jour ? 'J' : 'N'})"/>`;
+  if (!jour) for (let i = 0; i < 26; i++) s += `<circle cx="${(r() * 360).toFixed(1)}" cy="${(r() * 90).toFixed(1)}" r="${(.5 + r() * .9).toFixed(1)}" fill="#fff" opacity="${(.4 + r() * .6).toFixed(1)}"/>`;
+  s += jour ? `<circle cx="${astre}" cy="${haut}" r="26" fill="#fff3c4" opacity=".35"/><circle cx="${astre}" cy="${haut}" r="17" fill="#ffe08a"/>` : `<circle cx="${astre}" cy="${haut}" r="28" fill="#dfe7ff" opacity=".12"/><circle cx="${astre}" cy="${haut}" r="17" fill="#eef2fb"/><circle cx="${astre - 6}" cy="${haut - 4}" r="3.6" fill="#cdd6ea"/><circle cx="${astre + 5}" cy="${haut + 5}" r="2.6" fill="#cdd6ea"/><circle cx="${astre + 4}" cy="${haut - 8}" r="1.7" fill="#cdd6ea"/>`;
+  for (let x = -6; x < 360;) {
+    const l = 24 + Math.floor(r() * 22), h = 26 + Math.floor(r() * 44); s += `<rect x="${x}" y="${sol - h}" width="${l}" height="${h}" fill="${jour ? ['#7f8fb0', '#94a0ba', '#6f80a6'][Math.floor(r() * 3)] : ['#182046', '#1f2955', '#141b3c'][Math.floor(r() * 3)]}"/>`;
+    for (let a = x + 5; a < x + l - 6; a += 8) for (let b = sol - h + 6; b < sol - 6; b += 9) if (r() < .55) s += `<rect x="${a}" y="${b}" width="4" height="5" fill="${jour ? '#dbe9f7' : '#ffd76a'}" opacity="${jour ? .7 : .9}"/>`;
+    x += l + 2;
+  }
+  return s;
+}
+const ballon = (x, y, r = 11) => `<ellipse cx="${x + 3}" cy="${y + r * .8}" rx="${r}" ry="${r * .5}" fill="#0f172a55"/><circle cx="${x}" cy="${y}" r="${r}" fill="#e5262b"/><path d="M${x - r} ${y}Q${x} ${y - r * .7} ${x + r} ${y}M${x} ${y - r}Q${x + r * .7} ${y} ${x} ${y + r}" stroke="#fff" stroke-width="${r / 6}" fill="none"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#rond)"/>`;
+const tete = (...a) => `<svg viewBox="0 0 60 56" aria-hidden="true">${face(...a)}</svg>`;
 function soiree(zone, fini) {
   // Toujours un piège : le même taux, permis pour l'un et interdit pour l'autre.
   const piege = piocher([0.25, 0.3, 0.35, 0.4]);
   const profils = melange([[piocher([4, 6, 8]), piege], [piocher([1, 2]), piege], [piocher([5, 7, 9]), piocher([0.55, 0.62, 0.85])], [piocher([1, 2, 6]), piocher([0, 0, 0.1])]], Math.random);
-  const gens = melange(TETES, Math.random).slice(0, 4).map(([nom, peau, haut], i) => { const [ans, taux] = profils[i], jeune = ans < 3; return { nom, peau, haut, ans, taux, jeune, ok: taux < (jeune ? 0.2 : 0.5) }; });
+  const gens = melange(TETES, Math.random).slice(0, 4).map(([nom, peau, haut, ...cheveux], i) => { const [ans, taux] = profils[i], jeune = ans < 3; return { nom, peau, haut, cheveux, ans, taux, jeune, ok: taux < (jeune ? 0.2 : 0.5) }; });
   const grille = document.createElement('div'); grille.className = 'gens'; zone.append(grille);
   let reste = gens.filter(x => x.ok).length, fin = false;
   const clore = (r, t) => { fin = true; gens.forEach((x, i) => { if (x.ok) grille.children[i].classList.add('ok'); }); fini(r, t); }; // montre toujours la bonne réponse
@@ -40,7 +60,7 @@ function soiree(zone, fini) {
       b.classList.add('ok'); note(840, 0, 0.12, 0.16);
       if (!--reste) clore(1, 'Bien vu ! Moins de 0,5 g/L, ou moins de 0,2 g/L avec un permis de moins de 3 ans. Le plus sûr reste zéro.');
     }, '');
-    b.innerHTML = `${tete(x.peau, x.haut)}<span>${x.nom}</span><small>permis depuis ${x.ans} an${x.ans > 1 ? 's' : ''}</small><b>${g(x.taux)}</b>`;
+    b.innerHTML = `${tete(x.peau, x.haut, ...x.cheveux)}<span>${x.nom}</span><small>permis depuis ${x.ans} an${x.ans > 1 ? 's' : ''}</small><b>${g(x.taux)}</b>`;
     grille.append(b);
   }
   const rappel = document.createElement('p'); rappel.textContent = 'Permis de moins de 3 ans : sous 0,2 g/L. Les autres : sous 0,5 g/L.'; zone.append(rappel);
@@ -54,7 +74,7 @@ function nuit(zone, fini) {
   let h = 0, fin = false;
   const dessin = () => {
     const heure = 1 + h, jour = heure >= 7, barre = (x, v, nom) => `<rect x="${x}" y="16" width="34" height="104" rx="8" fill="#ffffff26"/><rect x="${x}" y="${120 - v * 120}" width="34" height="${v * 120}" rx="5" fill="#e5262b"/><text x="${x + 17}" y="139" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">${nom}</text><text x="${x + 17}" y="157" text-anchor="middle" fill="#fff" font-size="14">${g(v)}</text>`;
-    vue.innerHTML = `<rect width="360" height="170" fill="${jour ? '#3d5f9e' : '#101a33'}"/><circle cx="${36 + h * 13}" cy="34" r="15" fill="${jour ? '#ffcf1f' : '#e8ecf6'}"/><text x="24" y="118" fill="#fff" font-size="54" font-weight="800">${heure} h</text>${barre(fin ? 214 : 288, depart / 10, 'à 1 h')}${fin && h ? barre(300, taux(h), `à ${heure} h`) : ''}`;
+    vue.innerHTML = `${horizon(jour, 170, 36 + h * 13, 32)}<rect width="360" height="170" fill="#0b1226" opacity=".38"/><text x="24" y="118" fill="#fff" stroke="#0b1226" stroke-width="6" paint-order="stroke" font-size="54" font-weight="800">${heure} h</text>${barre(fin ? 214 : 288, depart / 10, 'à 1 h')}${fin && h ? barre(300, taux(h), `à ${heure} h`) : ''}`;
     partir.textContent = `JE CONDUIS À ${heure} H`; moins.disabled = !h; plus.disabled = h >= 12;
   };
   const avancer = d => () => { if (fin) return; h = Math.min(12, Math.max(0, h + d)); note(d > 0 ? 520 : 440, 0, 0.08, 0.12); dessin(); };
@@ -73,18 +93,19 @@ function nuit(zone, fini) {
 function yeux(zone, fini) {
   const cadre = document.createElement('div'); cadre.className = 'cadre';
   const vue = svg('0 0 360 190'), voile = document.createElement('i'), info = document.createElement('p'); cadre.append(vue, voile);
-  let x = 30, v = 0, ballon = false, frein = 0, bloque = 0, t0 = 0, bu = false, enCours = false;
-  const dessin = () => { vue.innerHTML = `<rect width="360" height="190" fill="#7fb069"/><rect y="55" width="360" height="80" fill="#4a5160"/><path d="M0 95H360" stroke="#fff" stroke-width="3" stroke-dasharray="14 10"/><g transform="translate(${x} 116) rotate(90)">${Dessin.auto('bleue')}</g>${ballon ? '<circle cx="300" cy="114" r="11" fill="#e5262b" stroke="#fff" stroke-width="3"/>' : ''}`; };
-  const freiner = () => { if (!enCours || frein) return; if (!ballon) { bloque = t0 + 0.6; info.textContent = 'Pas encore ! Attends le ballon.'; return; } if (t0 >= bloque) frein = t0; };
+  const decor = `<rect width="360" height="190" fill="#86b665"/><rect y="50" width="360" height="90" fill="#d9d2c3"/><rect y="55" width="360" height="80" fill="#4d5462"/><path d="M0 95H360" stroke="#fff" stroke-width="3" stroke-dasharray="14 10"/>${[[40, 24], [150, 20], [262, 26], [90, 166], [210, 168], [330, 164]].map(([a, b], i) => i % 2 ? Dessin.maison(a, b, 62, 36, Dessin.TOITS[i % 5]) : Dessin.arbre(a, b, 16)).join('')}`;
+  let x = 30, v = 0, vu = false, frein = 0, bloque = 0, t0 = 0, bu = false, enCours = false;
+  const dessin = () => { vue.innerHTML = `${decor}<g transform="translate(${x} 116) rotate(90)">${Dessin.auto('bleue')}</g>${vu ? ballon(300, 112) : ''}`; };
+  const freiner = () => { if (!enCours || frein) return; if (!vu) { bloque = t0 + 0.6; info.textContent = 'Pas encore ! Attends le ballon.'; return; } if (t0 >= bloque) frein = t0; };
   const b = bouton('FREINER', freiner); cadre.addEventListener('pointerdown', freiner);
   const essai = (ivre, suite) => {
     Object.assign(cadre.style, { filter: '' }); vue.style.filter = ivre && !calme.matches ? 'blur(2.5px)' : ''; voile.className = ivre ? 'ivre' : '';
-    x = 30; v = 170; ballon = false; frein = 0; bloque = 0; t0 = 0; bu = ivre; enCours = true; const seuil = alea(55, 115);
+    x = 30; v = 170; vu = false; frein = 0; bloque = 0; t0 = 0; bu = ivre; enCours = true; const seuil = alea(55, 115);
     dessin();
     animer((t, dt) => {
       if (t < 1) return; // la voiture attend 1 s
       t0 = t - 1;
-      if (!ballon && x > seuil) { ballon = true; note(300, 0, 0.12, 0.2, 'square'); }
+      if (!vu && x > seuil) { vu = true; note(300, 0, 0.12, 0.2, 'square'); }
       if (frein && t0 > frein + (bu ? 0.6 : 0)) v = Math.max(0, v - 420 * dt);
       x += v * dt; dessin();
       if (v > 0 && x < 264) return;
@@ -162,6 +183,6 @@ function lancer(suite, choix) {
   courant = fini;
   $('mGo').onclick = () => { if (t !== tour) return; $('mGo').style.display = 'none'; $('manche').classList.add('enJeu'); $('mTemps').style.display = jeu.chrono ? '' : 'none'; jeu.jouer($('mZone'), fini); };
 }
-Jeu.manches = { lancer, JEUX, tete, TETES, outils: { alea, piocher, animer, chrono, jauge, bouton, svg } };
+Jeu.manches = { lancer, JEUX, face, TETES, horizon, ballon, outils: { alea, piocher, animer, chrono, jauge, bouton, svg } };
 QP.manche = { finir: r => courant?.(r, 'test'), jeux: Object.keys(JEUX) };
 })();

@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div id="app" class="surAccueil">
@@ -41,6 +41,7 @@
     <div id="blast"></div>
     <div id="bonus" role="status"><b></b><span></span></div>
     <div id="decompte" role="status"></div>
+    <div id="aide" aria-live="polite"><b id="aideTxt"></b><i id="aideMain" aria-hidden="true">👆</i></div>
   </main>
   <div id="consigne"><div id="hint"></div><div id="bref" aria-live="polite"></div></div>
   <section id="choix">
@@ -90,8 +91,30 @@
     </section>
     <button class="btn defi" id="duelBtn">⚔️ DÉFIER UN POTE<small id="duelTxt"></small></button>
     <button class="carteJour" id="defiJour"><span class="flamme">🔥<b id="serie">0</b></span><span><b>Défi du jour</b><small id="jourTxt"></small></span></button>
-    <div class="trio"><button class="btn sec" id="scoresBtn">🏆 Scores<small id="record"></small></button><button class="btn sec" id="garageBtn">🚗 Garage</button><button class="btn sec" id="tutoBtn">Comment jouer</button></div>
-    <div class="small">Prototype. Règles à faire valider par un moniteur.</div>
+    <div class="trio"><button class="btn sec" id="scoresBtn">🏆 Scores<small id="record"></small></button><button class="btn sec" id="garageBtn">🚗 Garage</button><button class="btn sec" id="tutoBtn">Comment jouer</button><button id="disqueBtn" aria-label="Musiques"></button></div>
+  </div>
+
+  <!-- Réglages. #sons passe aussi dans l'écran de pause. -->
+  <div class="ov feuille" id="options">
+    <h2>RÉGLAGES</h2>
+    <div id="sons">
+      <label for="volSon"><span>🔊 Son général</span><b id="volSonTxt"></b></label>
+      <input type="range" id="volSon" min="0" max="100" step="5">
+      <label for="volMusique"><span>🎵 Musique</span><b id="volMusiqueTxt"></b></label>
+      <input type="range" id="volMusique" min="0" max="100" step="5">
+    </div>
+    <button class="btn" id="oDisque">CHOISIR UNE MUSIQUE</button>
+    <button class="btn sec" id="oFermer">ACCUEIL</button>
+    <button id="oValid">Mode validation</button>
+  </div>
+
+  <!-- Musiques -->
+  <div class="ov feuille" id="musiques">
+    <div class="tete"><h2>MES MUSIQUES</h2><b id="mqPieces"></b></div>
+    <div id="mqEcoute"><div id="mqDisque"></div><div><b id="mqTitre"></b><span id="mqGenre"></span></div></div>
+    <div id="mqListe"></div>
+    <p id="mqMessage" role="status"></p>
+    <div class="duo"><button class="btn sec" id="mqFermer">RETOUR</button><button class="btn" id="mqAcheter"></button></div>
   </div>
 
   <!-- Garage -->
@@ -276,18 +299,19 @@
   </div>
   <canvas id="feu" aria-hidden="true"></canvas>
 </div>
-<script src="js/scenes.js?v=7"></script>
-<script src="js/suite.js?v=7"></script>
-<script src="js/dessin.js?v=7"></script>
-<script src="js/jeu.js?v=7"></script>
-<script src="js/relais.js?v=7"></script>
-<script src="js/qr.js?v=7"></script>
-<script src="js/duel.js?v=7"></script>
-<script src="js/garage.js?v=7"></script>
-<script src="js/manches.js?v=7"></script>
-<script src="js/images.js?v=7"></script>
-<script src="js/vie.js?v=7"></script>
-<script src="js/defi.js?v=7"></script>
-<script src="js/validation.js?v=7"></script>
+<script src="js/scenes.js?v=8"></script>
+<script src="js/suite.js?v=8"></script>
+<script src="js/dessin.js?v=8"></script>
+<script src="js/jeu.js?v=8"></script>
+<script src="js/relais.js?v=8"></script>
+<script src="js/qr.js?v=8"></script>
+<script src="js/duel.js?v=8"></script>
+<script src="js/garage.js?v=8"></script>
+<script src="js/musique.js?v=8"></script>
+<script src="js/manches.js?v=8"></script>
+<script src="js/images.js?v=8"></script>
+<script src="js/vie.js?v=8"></script>
+<script src="js/defi.js?v=8"></script>
+<script src="js/validation.js?v=8"></script>
 </body>
 </html>

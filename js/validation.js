@@ -1,4 +1,4 @@
-/* Mode validation : bouton ⚙️ de l'accueil, ouvert par un code. Partir d'un niveau ou d'un score, revoir chaque situation, montrer bombe et couronne.
+/* Mode validation : ⚙️ de l'accueil, puis MODE VALIDATION, ouvert par un code. Partir d'un niveau ou d'un score, revoir chaque situation, montrer bombe et couronne.
    Le code évite les ouvertures par erreur : ce n'est pas une protection, il se lit dans la page. Rien ici n'entre dans les scores du joueur. */
 (() => {
 const { $, S, SC, lire, garder } = Jeu;
@@ -16,7 +16,7 @@ function ouvrir() {
   $('validation').scrollTop = 0;
   if (ouvert) afficher();
 }
-$('reglages').onclick = $('vRegler').onclick = ouvrir;
+$('oValid').onclick = $('vRegler').onclick = ouvrir;
 $('vFermer').onclick = () => Jeu.accueil();
 $('vCode').onsubmit = e => {
   e.preventDefault();
@@ -102,11 +102,12 @@ $('vRobot').onclick = () => QP.duel.robot();
 $('vBombe').onclick = () => QP.duel.apercu('defaite');
 $('vCouronne').onclick = () => QP.duel.apercu('victoire');
 // Deux touches pour effacer : la première prévient.
-for (const [id, cles, txt] of [['vEffRevue', ['revue'], 'EFFACER LA REVUE'], ['vEffScores', ['scores', 'best', 'niveau', 'victoires', 'couronnes'], 'EFFACER MES SCORES'], ['vEffPseudo', ['pseudo'], 'EFFACER LE PSEUDO'], ['vEffGarage', ['pieces', 'garage'], 'VIDER LE GARAGE'], ['vEffDefi', ['jours', 'defi', 'serie'], 'REMETTRE LE DÉFI À ZÉRO']]) {
+for (const [id, cles, txt] of [['vEffRevue', ['revue'], 'EFFACER LA REVUE'], ['vEffScores', ['scores', 'best', 'niveau', 'victoires', 'couronnes'], 'EFFACER MES SCORES'], ['vEffPseudo', ['pseudo'], 'EFFACER LE PSEUDO'], ['vEffGarage', ['pieces', 'garage', 'musiques'], 'VIDER LE GARAGE'], ['vEffDefi', ['jours', 'defi', 'serie'], 'REMETTRE LE DÉFI À ZÉRO']]) {
   $(id).textContent = txt;
   $(id).onclick = () => {
     if (!$(id).classList.contains('sur')) { $(id).classList.add('sur'); $(id).textContent = 'SÛR ? TOUCHE ENCORE'; return; }
     try { cles.forEach(c => localStorage.removeItem('quipasse_' + c)); } catch (e) {}
+    Jeu.musique.regler();
     afficher();
   };
 }
