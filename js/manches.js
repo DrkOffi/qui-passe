@@ -1,8 +1,8 @@
 /* Mini-jeux entre deux niveaux (23/12/2026), en partie normale seulement. Réussi : une vie rendue, jamais plus de 3. Raté : rien, on ne perd jamais de vie ici.
    La question et la règle se lisent avant, sans chrono ; le jeu ne démarre qu'au bouton « J'AI COMPRIS ».
-   Un jeu : { titre, but (la question, visible aussi pendant le jeu), etapes [signe, texte], chrono (secondes), jouer(zone, fini) } ; fini(1 | 0 | -1, explication) : réussi, neutre, raté. */
+   Les jeux en images sont dans images.js. Un jeu : { image() (dessin 360 x 170, en premier), reste (l'image reste pendant le jeu), titre, but (la question, visible aussi pendant le jeu), etapes [signe, texte], chrono (secondes), jouer(zone, fini) } ; fini(1 | 0 | -1, explication) : réussi, neutre, raté. */
 (() => {
-const { $, S, SC, note, calme, melange, rng } = Jeu;
+const { $, S, SC, note, calme, melange, lire, garder } = Jeu;
 const insecable = t => t.replace(/ (?=[?!:;])/g, '\u00a0'); // jamais de « ? » seul au début d'une ligne
 const VIES = 3, REGARD = 2; // s pour regarder avant que le chrono parte
 let tour = 0, courant = null; // chaque lancement change de tour : les minuteries d'un ancien jeu ne font plus rien
@@ -127,16 +127,25 @@ const JEUX = {
     ['🚦', 'Un carrefour, comme d’habitude : touche celui qui passe en premier.'], ['📱', 'Ton téléphone va sonner : n’y touche surtout pas.'], ['⏱️', 'Tu auras 10 secondes.']] }
 };
 
+// Un mini-jeu à jouer, puis une image et sa question, et ainsi de suite ; toujours le moins vu, même d'une partie à l'autre.
+const ACTIFS = ['soiree', 'nuit', 'yeux', 'telephone', 'files', 'distance', 'malgares', 'equipement'];
+function suivant() {
+  let vus = {}; try { vus = JSON.parse(lire('manches')) || {}; } catch (e) {}
+  if (S.manches?.graine !== S.seed) S.manches = { graine: S.seed, n: 0 };
+  const actif = S.manches.n++ % 2 === 0, l = Object.keys(JEUX).filter(c => ACTIFS.includes(c) === actif), nb = c => +vus[c] || 0, min = Math.min(...l.map(nb));
+  const cle = piocher(l.filter(c => nb(c) === min)); garder('manches', JSON.stringify({ ...vus, [cle]: min + 1 })); return cle;
+}
+
 /* ---------- Déroulé : consigne, jeu, résultat ---------- */
 // `suite` : ce qui reprend après. `choix` : un jeu précis, pour le mode validation.
 function lancer(suite, choix) {
-  if (S.manches?.graine !== S.seed || !S.manches.liste.length) S.manches = { graine: S.seed, liste: melange(Object.keys(JEUX), rng(S.seed + S.niveau)) };
-  const jeu = JEUX[choix || S.manches.liste.shift()], t = ++tour;
+  const cle = choix || suivant(), jeu = JEUX[cle], t = ++tour;
   S.phase = 'manche'; Jeu.ecran('manche');
-  $('manche').className = 'ov on feuille'; $('mNiveau').textContent = choix ? 'ESSAI' : `NIVEAU ${S.niveau} · MINI-JEU BONUS`;
+  $('manche').className = 'ov on feuille' + (jeu.reste ? ' reste' : ''); $('mImage').replaceChildren(svg('0 0 360 170', jeu.image())); $('mNiveau').textContent = choix ? 'ESSAI' : `NIVEAU ${S.niveau} · MINI-JEU BONUS`;
   $('mTitre').textContent = jeu.titre; $('mBut').textContent = insecable(jeu.but); $('mZone').replaceChildren(); $('mTemps').style.display = 'none'; jauge(1);
-  $('mEtapes').replaceChildren(...jeu.etapes.map(([signe, texte]) => { const e = document.createElement('li'); e.append(Object.assign(document.createElement('i'), { textContent: signe }), texte); return e; }));
+  $('mEtapes').replaceChildren(...(jeu.etapes || []).map(([signe, texte]) => { const e = document.createElement('li'); e.append(Object.assign(document.createElement('i'), { textContent: signe }), texte); return e; }));
   $('mEnjeu').textContent = S.lives < VIES ? 'Réussi : +1 ❤️ · Raté : tu ne perds rien' : 'Tu as déjà tes 3 ❤️ : rien à perdre !';
+  $('mEtapes').style.display = jeu.etapes ? '' : 'none';
   $('mGo').textContent = 'J’AI COMPRIS'; $('mGo').style.display = '';
   const fini = (r, txt) => {
     if (t !== tour || courant !== fini) return;
@@ -153,6 +162,6 @@ function lancer(suite, choix) {
   courant = fini;
   $('mGo').onclick = () => { if (t !== tour) return; $('mGo').style.display = 'none'; $('manche').classList.add('enJeu'); $('mTemps').style.display = jeu.chrono ? '' : 'none'; jeu.jouer($('mZone'), fini); };
 }
-Jeu.manches = { lancer, JEUX };
+Jeu.manches = { lancer, JEUX, tete, TETES, outils: { alea, piocher, animer, chrono, jauge, bouton, svg } };
 QP.manche = { finir: r => courant?.(r, 'test'), jeux: Object.keys(JEUX) };
 })();

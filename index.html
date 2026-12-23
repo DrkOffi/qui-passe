@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
 <div id="app" class="surAccueil">
@@ -66,6 +66,7 @@
     <h1>QUI PASSE<span class="losange"><b>?</b></span></h1>
     <p class="accroche">3 vies pour prouver tes priorités</p>
     <div id="chal" class="banner"></div>
+    <button id="pseudoBtn" title="Changer de pseudo" hidden></button>
     <button class="btn geant" id="play">JOUER</button>
     <section id="duel" aria-label="Défier un pote">
       <button id="duelX" aria-label="Fermer">✕</button>
@@ -107,6 +108,7 @@
   <div class="ov feuille" id="manche">
     <span class="chip" id="mNiveau"></span>
     <h2 id="mTitre"></h2>
+    <div id="mImage" aria-hidden="true"></div>
     <p id="mBut" aria-live="polite"></p>
     <ul id="mEtapes"></ul>
     <div id="mEnjeu"></div>
@@ -130,13 +132,24 @@
     <textarea id="jTexte" rows="3" readonly aria-label="Message à partager"></textarea>
   </div>
 
+  <!-- Pseudo, à la première ouverture -->
+  <div class="ov feuille" id="pseudo">
+    <h2>TON PSEUDO ?</h2>
+    <form id="pseudoForme" autocomplete="off">
+      <input id="pseudoIn" maxlength="12" placeholder="12 lettres au plus" aria-label="Ton pseudo" autocapitalize="words" spellcheck="false" enterkeyhint="go">
+      <p id="pseudoMsg" role="alert"></p>
+      <button class="btn" id="pseudoOk">C’EST PARTI</button>
+    </form>
+    <p class="small">Il s’affiche en haut de l’accueil et dans tes scores. Il reste sur ce téléphone.</p>
+  </div>
+
   <!-- Tableau des scores -->
   <div class="ov feuille" id="scores">
     <h2>🏆 SCORES</h2>
     <ol id="sListe"></ol>
     <p id="sVide">Aucune partie pour l’instant. À toi de jouer !</p>
     <div id="sDuel" class="banner"></div>
-    <p class="small">Tes 10 meilleures parties, gardées sur ce téléphone.</p>
+    <p class="small">Les 10 meilleures parties, gardées sur ce téléphone.</p>
     <div class="duo"><button class="btn sec" id="sFermer">ACCUEIL</button><button class="btn" id="sJouer">JOUER</button></div>
   </div>
 
@@ -196,6 +209,7 @@
       <section>
         <h3>Remise à zéro</h3>
         <button class="btn sec" id="vEffScores"></button>
+        <button class="btn sec" id="vEffPseudo"></button>
       </section>
     </div>
     <button class="btn sec" id="vFermer">ACCUEIL</button>
@@ -262,16 +276,18 @@
   </div>
   <canvas id="feu" aria-hidden="true"></canvas>
 </div>
-<script src="js/scenes.js?v=6"></script>
-<script src="js/suite.js?v=6"></script>
-<script src="js/dessin.js?v=6"></script>
-<script src="js/jeu.js?v=6"></script>
-<script src="js/relais.js?v=6"></script>
-<script src="js/qr.js?v=6"></script>
-<script src="js/duel.js?v=6"></script>
-<script src="js/garage.js?v=6"></script>
-<script src="js/manches.js?v=6"></script>
-<script src="js/defi.js?v=6"></script>
-<script src="js/validation.js?v=6"></script>
+<script src="js/scenes.js?v=7"></script>
+<script src="js/suite.js?v=7"></script>
+<script src="js/dessin.js?v=7"></script>
+<script src="js/jeu.js?v=7"></script>
+<script src="js/relais.js?v=7"></script>
+<script src="js/qr.js?v=7"></script>
+<script src="js/duel.js?v=7"></script>
+<script src="js/garage.js?v=7"></script>
+<script src="js/manches.js?v=7"></script>
+<script src="js/images.js?v=7"></script>
+<script src="js/vie.js?v=7"></script>
+<script src="js/defi.js?v=7"></script>
+<script src="js/validation.js?v=7"></script>
 </body>
 </html>

@@ -607,6 +607,6 @@ function dessiner(svg, s) {
   return els;
 }
 
-root.Dessin = { dessiner, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
+root.Dessin = { dessiner, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => type === 'danger' ? triangle('') : PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
 if (typeof module !== 'undefined') module.exports = root.Dessin;
 })(typeof window !== 'undefined' ? window : globalThis);

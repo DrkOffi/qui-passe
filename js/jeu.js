@@ -70,6 +70,7 @@ function montrer(s) {
   cadrer();
   const els = dessiner(svg, S.cur);
   for (const v of S.cur.v) v.el = els[v.id];
+  Jeu.vie?.montrer();
 }
 svg.addEventListener('pointerdown', e => {
   const el = e.target.closest('.veh');
@@ -280,7 +281,7 @@ function toucher(id) {
   const attente = partir(v, allureDe());
   DEPARTS[v.type](); rebond(v);
   S.k++;
-  if (S.k === S.cur.order.length) reussi(attente + (v.type === 'pieton' ? 950 : 800) / allureDe()); else basculerFeux();
+  if (S.k === S.cur.order.length) Jeu.vie?.saluer(v), reussi(attente + (v.type === 'pieton' ? 950 : 800) / allureDe()); else basculerFeux();
 }
 function rebond(v) {
   if (!calme.matches) v.el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 230, composite: 'add' });
@@ -382,7 +383,7 @@ function pas() {
   if (!S.duel && !S.pause && (S.phase === 'play' || S.phase === 'anim')) S.gTime += dt;
   if ((S.phase === 'play' || S.essai) && !S.pause) {
     const demi = Math.ceil(S.sTime * 2);
-    if (t >= S.gel && !S.valid?.fige) S.sTime -= dt;
+    if (t >= S.gel && !S.valid?.fige) S.sTime -= dt, Jeu.vie?.presser();
     if (S.sTime > 0 && S.sTime < 2 && Math.ceil(S.sTime * 2) < demi) note(demi % 2 ? 1250 : 950, 0, 0.04, 0.13, 'square');
     bandeau();
     if (S.sTime <= 0) rate('⏱ Trop lent !');
@@ -408,7 +409,7 @@ function noterRecord(mode = 'solo') {
   const avant = +lire('best') || 0;
   if (S.valid) return avant;
   if (S.score) {
-    const liste = lireScores(), partie = { s: S.score, n: S.niveau, t: Math.round(S.gTime), d: Date.now(), m: mode };
+    const liste = lireScores(), partie = { s: S.score, n: S.niveau, t: Math.round(S.gTime), d: Date.now(), m: mode, p: pseudo() };
     garder('scores', JSON.stringify([...liste, partie].sort((a, b) => b.s - a.s).slice(0, 10)));
     derniere = partie.d;
   }
@@ -425,14 +426,14 @@ function lireScores() {
   const best = +lire('best') || 0;
   return best ? [{ s: best, n: +lire('niveau') || 1 }] : [];
 }
-const MODES = { jour: '🔥 défi', duel: '⚔️ duel', robot: '🤖 robot' };
+const MODES = { jour: '🔥 ', duel: '⚔️ ', robot: '🤖 ' };
 function tableau() {
   tour++; S.phase = 'scores';
   const liste = lireScores(), total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
   $('sListe').replaceChildren(...liste.map((x, i) => {
-    const li = document.createElement('li'), jour = nombre(x.d) ? new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
+    const li = document.createElement('li');
     li.classList.toggle('nouveau', !!x.d && x.d === derniere);
-    for (const [e, t] of [['span', i + 1], ['b', x.s], ['span', `niv. ${x.n}${nombre(x.t) ? ' · ' + duree(x.t) : ''}`], ['span', Object.hasOwn(MODES, x.m) ? MODES[x.m] : jour]]) li.append(Object.assign(document.createElement(e), { textContent: t }));
+    for (const [e, t] of [['span', i + 1], ['strong', propre(x.p) || '–'], ['b', x.s], ['span', `${Object.hasOwn(MODES, x.m) ? MODES[x.m] : ''}niv. ${x.n}${nombre(x.t) ? ' · ' + duree(x.t) : ''}`]]) li.append(Object.assign(document.createElement(e), { textContent: t }));
     return li;
   }));
   $('sVide').style.display = liste.length ? 'none' : '';
@@ -496,10 +497,23 @@ function accueil() {
   ecran('accueil');
   afficherAccueil();
   circulation(0);
+  if (!pseudo() && !/^#duel-/i.test(location.hash)) demanderPseudo(); // un lien de duel n'attend pas : on demandera après
 }
+/* Pseudo : demandé à la première ouverture, affiché en haut de l'accueil et dans les scores. Il ne quitte jamais le téléphone. */
+let sansMemoire = ''; // navigation privée : le pseudo vit le temps de la page
+const propre = t => String(t ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 12).trim();
+const pseudo = () => propre(lire('pseudo')) || sansMemoire;
+function demanderPseudo() { tour++; S.phase = 'pseudo'; $('pseudoIn').value = pseudo(); $('pseudoMsg').textContent = ''; ecran('pseudo'); }
+$('pseudoForme').onsubmit = e => {
+  e.preventDefault(); const p = propre($('pseudoIn').value);
+  if (!p) { $('pseudoMsg').textContent = 'Écris au moins une lettre.'; return $('pseudoIn').focus(); }
+  sansMemoire = p; garder('pseudo', p); $('pseudoIn').blur(); accueil();
+};
+$('pseudoBtn').onclick = demanderPseudo;
 const couronnes = n => n > 5 ? '👑 × ' + n : '👑'.repeat(n);
 function afficherAccueil() {
   const best = +lire('best') || 0;
+  $('pseudoBtn').textContent = pseudo(); $('pseudoBtn').hidden = !pseudo();
   $('record').textContent = best ? `Record : ${best}` : '';
   const total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
   $('duelTxt').textContent = total ? `${suite ? couronnes(suite) + ' de suite · ' : ''}${total} couronne${total > 1 ? 's' : ''} au total` : 'En direct, chacun son téléphone';
