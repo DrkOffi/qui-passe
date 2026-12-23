@@ -6,7 +6,7 @@ const { $, S, calme, lire, garder, note, bruit, vibrer } = Jeu;
 const R = window.QP_RELAIS || window.Relais, app = $('app'), now = () => performance.now();
 const BATTEMENT = 500, PERDU = 5000, PARTI = 15000, ATTENTE = 600000, ACCORD = 60000, MESURES = 10, SUBITE = 180, MEME_INSTANT = 50; // SUBITE en s, le reste en ms
 const VIDE = { phase: null, role: null, code: null, moi: null, autre: null, resultat: null };
-const joueur = () => ({ score: 0, lives: 3, niveau: 1, bouclier: false, numero: 1, pret: false, ko: null, fin: false, abandon: false, revanche: false });
+const joueur = () => ({ score: 0, lives: 3, niveau: 1, numero: 1, pret: false, ko: null, fin: false, abandon: false, revanche: false });
 let D = null; // état du duel (S.duel, QP.duel.etat)
 let P = null; // sa partie privée : relais, horloge, manche
 
@@ -53,7 +53,7 @@ const identifiant = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
 function message() {
   const m = D.moi || joueur();
   return { t: 'e', id: P.id, pour: P.autre, k: ++P.k, m: P.m, g: P.graine, d: P.d ?? null, ok: D.phase !== 'echauffement', r: m.pret,
-    s: m.score, l: m.lives, n: m.niveau, b: m.bouclier, q: m.numero, ko: m.ko, f: m.fin, ab: m.abandon, rev: m.revanche };
+    s: m.score, l: m.lives, n: m.niveau, q: m.numero, ko: m.ko, f: m.fin, ab: m.abandon, rev: m.revanche };
 }
 function informer(plus) {
   if (!P || !P.relais || D.role === 'h' && !P.autre) return;
@@ -62,7 +62,7 @@ function informer(plus) {
 }
 function copier() {
   if (!D.moi || D.moi.fin || D.phase !== 'partie') return;
-  Object.assign(D.moi, { score: S.score, lives: S.lives, niveau: S.niveau, bouclier: S.bouclier, numero: S.n + 1 });
+  Object.assign(D.moi, { score: S.score, lives: S.lives, niveau: S.niveau, numero: S.n + 1 });
 }
 const entier = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
 const estId = x => typeof x === 'string' && /^[A-Za-z0-9]{8,20}$/.test(x);
@@ -103,7 +103,7 @@ function lireEtat(o) {
   a.pret = a.pret || o.r === true; a.revanche = a.revanche || o.rev === true;
   if (!a.fin) {
     if (o.l < a.lives) secouer();
-    Object.assign(a, { score: o.s, lives: o.l, niveau: o.n, bouclier: o.b === true, numero: o.q });
+    Object.assign(a, { score: o.s, lives: o.l, niveau: o.n, numero: o.q });
     if (o.f === true) Object.assign(a, { fin: true, ko: o.ko, abandon: o.ab === true });
   }
   if (D.phase === 'echauffement' && o.d != null) {
@@ -220,7 +220,7 @@ function resoudre() {
 }
 function terminer(resultat) {
   D.phase = 'fini'; D.resultat = resultat; S.phase = 'over'; S.essai = false;
-  if (S.n || S.score) Jeu.noterRecord();
+  if (S.n || S.score) Jeu.noterRecord(P.robot ? 'robot' : 'duel');
   if (!P.robot && resultat === 'defaite') garder('victoires', 0);
   if (!P.robot && resultat === 'victoire') { garder('victoires', serieVictoires() + 1); garder('couronnes', (+lire('couronnes') || 0) + 1); }
   const p = P, m = P.m;
@@ -244,7 +244,7 @@ function arreter(motif, plus) {
 function quitter() {
   if (!P) return;
   if (D.phase === 'partie') {
-    if (!D.moi.fin) { copier(); Object.assign(D.moi, { fin: true, abandon: true, ko: Math.max(0, Math.round(now() - P.t0)) }); Jeu.noterRecord(); }
+    if (!D.moi.fin) { copier(); Object.assign(D.moi, { fin: true, abandon: true, ko: Math.max(0, Math.round(now() - P.t0)) }); Jeu.noterRecord(P.robot ? 'robot' : 'duel'); }
     if (D.moi.ko != null && !P.robot) garder('victoires', 0);
   }
   if (P.autre) informer({ x: true });
@@ -320,7 +320,7 @@ function barre() {
   const a = D.autre, prep = D.phase === 'echauffement' || D.phase === 'decompte', b = $('adversaire');
   b.classList.toggle('coupe', !!P.muet);
   $('aNom').textContent = P.robot ? '🤖 Le robot' : '😎 Ton pote';
-  $('aVies').textContent = prep ? '' : Jeu.coeurs(a.lives) + (a.bouclier ? '🛡️' : '');
+  $('aVies').textContent = prep ? '' : Jeu.coeurs(a.lives);
   $('aNiveau').textContent = prep ? '' : `Niv. ${a.niveau} · n° ${a.numero}`;
   $('aScore').textContent = P.muet ? P.lien === 'ouvert' ? 'Connexion de ton pote perdue…' : 'Ta connexion est coupée…' : prep ? a.pret ? 'Prêt !' : 's’échauffe…' : a.score;
 }
@@ -501,7 +501,7 @@ function noterRobot(b, choix, sec) {
   b.numero++;
   if (choix.juste) { Jeu.gagner(b, Jeu.points(++b.streak, choix.reste), sec >= SUBITE); return ROBOT.geste; }
   b.streak = 0;
-  if (b.bouclier) b.bouclier = false; else b.lives--;
+  b.lives--;
   return ROBOT.carte;
 }
 function relaisRobot({ recu, etat }) {
@@ -511,7 +511,7 @@ function relaisRobot({ recu, etat }) {
     if (ferme) return;
     envoi = now();
     const j = b || joueur();
-    recu({ t: 'e', id, pour: hote, k: ++k, m: b ? b.m : 0, g: 0, d: b ? b.d : null, r: j.pret, s: j.score, l: j.lives, n: j.niveau, b: j.bouclier, q: j.numero, ko: j.ko, f: j.fin, rev: j.revanche });
+    recu({ t: 'e', id, pour: hote, k: ++k, m: b ? b.m : 0, g: 0, d: b ? b.d : null, r: j.pret, s: j.score, l: j.lives, n: j.niveau, q: j.numero, ko: j.ko, f: j.fin, rev: j.revanche });
   };
   const minuterie = setInterval(() => {
     const t = now();
@@ -544,7 +544,15 @@ function relaisRobot({ recu, etat }) {
 
 /* ---------- Démarrage ---------- */
 Jeu.duel = { quitter, avancer, informer, essai, ko, sortie, abandonner, limite: () => limiteDuel(S.score, (now() - P.t0) / 1000) };
-QP.duel = { creer, rejoindre, robot: () => ouvrir({ robot: true }), get etat() { return D || VIDE; }, get depart() { return P ? P.t0 : null; }, limite: limiteDuel, joueRobot, noterRobot, joueur };
+// Mode validation : montre la fin d'un duel sans jouer. Rien n'est gardé.
+function apercu(resultat) {
+  quitter(); Jeu.nouvellePartie(0); Jeu.stopper();
+  D = S.duel = { ...VIDE, phase: 'fini', role: 'h', resultat, moi: { ...joueur(), score: 6200, niveau: 3 }, autre: { ...joueur(), score: 5900, niveau: 3 } };
+  P = { robot: true, m: 0, parti: true, motif: '', autre: null, relais: null };
+  S.phase = 'over'; S.erreurs = [window.SC[0]]; app.classList.add('enDuel');
+  if (resultat === 'defaite') bombe(ecranFin); else ecranFin();
+}
+QP.duel = { apercu, creer, rejoindre, robot: () => ouvrir({ robot: true }), get etat() { return D || VIDE; }, get depart() { return P ? P.t0 : null; }, limite: limiteDuel, joueRobot, noterRobot, joueur };
 const libre = () => !P || !P.autre;
 const lienOuvert = () => { if (/^#duel-/i.test(location.hash) && libre()) { rejoindre(location.hash); return true; } };
 addEventListener('hashchange', lienOuvert);

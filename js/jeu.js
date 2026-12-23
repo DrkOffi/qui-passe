@@ -4,11 +4,11 @@ const { dessiner, chemin, chemins, trajet, position, touche, tf, rot, BRAS } = D
 const SC = window.SC;
 const $ = id => document.getElementById(id);
 const svg = $('svg');
-const S = { phase: 'accueil', lives: 3, score: 0, niveau: 1, bouclier: false, gTime: 0, sTime: 8.5, k: 0, cur: null, duel: null }; // gTime : temps tenu
+const S = { phase: 'accueil', lives: 3, score: 0, niveau: 1, gTime: 0, sTime: 8.5, k: 0, cur: null, duel: null }; // gTime : temps tenu
 const Jeu = window.Jeu = {}; // ce que duel.js emprunte ; il y dépose `Jeu.duel`
-// Temps pour choisir : [score atteint, secondes]. Au-delà de 20 000, -0,2 s tous les 7000 points.
+// Temps pour choisir : [score atteint, secondes]. Au-delà de 20 000, -0,3 s à chaque niveau, tous les 4000 points.
 const LIMITES = [[14000, 4.5], [9000, 5], [5000, 5.6], [2000, 6.2], [1000, 6.8], [500, 7.5], [0, 8.5]];
-const limite = score => score >= 20000 ? Math.max(2.5, 4 - 0.2 * Math.floor((score - 20000) / 7000)) : LIMITES.find(([s]) => score >= s)[1];
+const limite = score => score >= 20000 ? Math.max(1.5, 4 - 0.3 * Math.floor((score - 20000) / 4000)) : LIMITES.find(([s]) => score >= s)[1];
 const QUOTA = [2, 3, 3, 4, 4, 3]; // situations par niveau au premier passage
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -144,7 +144,6 @@ function note(freq, debut, duree, volume = 0.2, forme = 'triangle', fin = freq) 
 const sonBravo = (serie = 0) => { const f = 1.06 ** Math.min(12, serie); note(560 * f, 0.08, 0.12, 0.18); note(840 * f, 0.17, 0.18, 0.18); };
 const sonNiveau = () => [523, 659, 784, 1047, 1319].forEach((f, i) => note(f, i * 0.07, 0.22, 0.2));
 const sonMulti = x => [0, 4, 7, 12].forEach((d, i) => note((x === 3 ? 660 : 523) * 2 ** (d / 12), 0.1 + i * 0.05, 0.14, 0.16, 'square'));
-const sonBouclier = () => { note(1400, 0, 0.5, 0.2, 'triangle', 700); note(2100, 0.02, 0.35, 0.12, 'sine', 1900); };
 const DEPARTS = {
   voiture: () => { note(75, 0, 0.3, 0.16, 'sawtooth', 190); bruit(0.25, 0.1, 'lowpass', 500, 1400); },
   tracteur: () => [0, 0.09, 0.18, 0.27].forEach(d => note(62, d, 0.07, 0.22, 'square', 48)),
@@ -200,16 +199,15 @@ function boum() {
 }
 
 /* ---------- Niveaux et bonus ---------- */
-const VIES_MAX = 5;
-const seuil = niveau => [2000, 5000, 9000, 14000, 20000][niveau - 1] || 20000 + 7000 * (niveau - 5); // score pour quitter ce niveau
+const VIES_MAX = 5, DERNIERE_VIE = 5; // une vie en plus en arrivant aux niveaux 2 à 5, puis plus aucune : une partie finit toujours
+const seuil = niveau => [2000, 5000, 9000, 14000, 20000][niveau - 1] || 20000 + 4000 * (niveau - 5); // score pour quitter ce niveau
 const multi = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
 const points = (serie, reste) => Math.round((100 + Math.max(0, reste) * 30) * multi(serie));
-// Ajoute des points au joueur `j` (S, ou le robot du duel) et rend les bonus des niveaux franchis. `sec` : mort subite, ni vie ni bouclier.
+// Ajoute des points au joueur `j` (S, ou le robot du duel) et rend une annonce par niveau franchi. `sec` : mort subite, pas de vie.
 function gagner(j, pts, sec = false) {
-  const vie = () => !sec && j.lives < VIES_MAX && ++j.lives && '❤️ +1 vie', bouclier = () => !sec && !j.bouclier && (j.bouclier = true) && '🛡️ Bouclier';
-  const plus = () => (j.score += 500) && '⭐ +500 points', bonus = [];
+  const bonus = [];
   j.score += pts;
-  for (; j.score >= seuil(j.niveau); j.niveau++) bonus.push(j.niveau % 2 ? vie() || bouclier() || plus() : bouclier() || vie() || plus());
+  while (j.score >= seuil(j.niveau)) bonus.push(++j.niveau <= DERNIERE_VIE && !sec && j.lives < VIES_MAX && ++j.lives ? '❤️ +1 vie' : '⏱️ Ça accélère !');
   return bonus;
 }
 // Le temps de réflexion ne coule pas tant que l'annonce est affichée.
@@ -240,7 +238,8 @@ function ecran(id) { // affiche un écran, ou aucun
   reserve = 0; S.pause = false; chut();
 }
 function nouvellePartie(seed, vs = null) {
-  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, bouclier: false, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, mortSubite: false });
+  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, mortSubite: false, valid: null });
+  $('app').classList.remove('enValid'); $('bonus').getAnimations().forEach(a => a.cancel());
   ecran(null); expliquer('');
 }
 function startGame(seed, vs) {
@@ -255,7 +254,7 @@ function suivante() { jouer(S.seq[S.n % S.seq.length]); }
 function jouer(s) {
   S.limit = S.sTime = S.duel ? Jeu.duel.limite() : limite(S.score);
   S.phase = 'play';
-  $('hint').textContent = s.mode === 'choix' ? '' : S.n < 3 ? 'Touche-les dans l’ordre où ils passent' : 'Qui passe d’abord ?';
+  $('hint').textContent = S.valid?.reponse ? `${bonneReponse(s)} · ${s.src}` : s.mode === 'choix' ? '' : S.n < 3 ? 'Touche-les dans l’ordre où ils passent' : 'Qui passe d’abord ?';
   montrer(s);
   bandeau();
 }
@@ -305,9 +304,9 @@ function rate(titre, mobiles = []) {
   expliquer('');
   if (S.essai) return Jeu.duel.essai(false);
   S.phase = 'anim';
-  const s = S.cur, protege = S.bouclier;
-  S.bouclier = false; S.streak = 0;
-  if (!protege) S.lives--;
+  const s = S.cur;
+  S.streak = 0;
+  if (!S.valid?.infini) S.lives--;
   S.erreurs.push(s);
   bandeau();
   let choc = mobiles.length ? 450 : 0;
@@ -320,10 +319,10 @@ function rate(titre, mobiles = []) {
     return apres(choc + 250, () => { anims.forEach(a => a.pause()); if (!S.duel) finir(); });
   }
   Jeu.duel?.informer();
-  apres(choc, () => { anims.forEach(a => a.pause()); if (protege) { sonBouclier(); ajoute('emo', '🛡️', pop(), 900); } else boum(); });
-  apres(choc + (protege ? 850 : 1120), () => {
+  apres(choc, () => { anims.forEach(a => a.pause()); boum(); });
+  apres(choc + 1120, () => {
     S.phase = 'carte';
-    $('cTitle').textContent = protege ? 'Le bouclier t’a protégé !' : titre;
+    $('cTitle').textContent = titre;
     $('cTag').textContent = s.tag;
     $('cExpl').textContent = s.expl;
     $('cOrder').textContent = bonneReponse(s);
@@ -349,9 +348,8 @@ function battre(e, taille, delay = 0) { if (!calme.matches) e.animate([{ transfo
 const coeurs = n => '❤️'.repeat(n) + '🖤'.repeat(Math.max(0, 3 - n));
 const duree = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function bandeau() {
-  $('score').textContent = S.score; $('score').style.fontSize = [23, 19, 16, 13.5][Math.min(3, Math.max(0, String(S.score).length - 4))] + 'px'; // 5 vies et un bouclier tiennent à côté
+  $('score').textContent = S.score; $('score').style.fontSize = [23, 19, 16, 13.5][Math.min(3, Math.max(0, String(S.score).length - 4))] + 'px'; // 5 vies tiennent à côté
   $('niveau').textContent = 'Niveau ' + S.niveau;
-  $('bouclier').classList.toggle('on', S.bouclier);
   $('lives').textContent = coeurs(S.lives);
   $('lives').setAttribute('aria-label', S.lives + (S.lives > 1 ? ' vies' : ' vie'));
   $('combo').textContent = 'x' + multi(S.streak); $('combo').classList.toggle('on', multi(S.streak) > 1);
@@ -367,7 +365,7 @@ function pas() {
   if (!S.duel && !S.pause && (S.phase === 'play' || S.phase === 'anim')) S.gTime += dt;
   if ((S.phase === 'play' || S.essai) && !S.pause) {
     const demi = Math.ceil(S.sTime * 2);
-    if (t >= S.gel) S.sTime -= dt;
+    if (t >= S.gel && !S.valid?.fige) S.sTime -= dt;
     if (S.sTime > 0 && S.sTime < 2 && Math.ceil(S.sTime * 2) < demi) note(demi % 2 ? 1250 : 950, 0, 0.04, 0.13, 'square');
     bandeau();
     if (S.sTime <= 0) rate('⏱ Trop lent !');
@@ -388,18 +386,50 @@ $('quitter').onclick = () => { if (S.duel) Jeu.duel.abandonner(); else accueil()
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!S.duel) pause(); chut(); } });
 
 /* ---------- Fin de partie et défis ---------- */
-// Garde record et meilleur niveau ; rend l'ancien record.
-function noterRecord() {
+// Garde record, meilleur niveau et tableau des scores ; rend l'ancien record. Une partie du mode validation ne compte pas.
+function noterRecord(mode = S.seed === graineDuJour() ? 'jour' : 'solo') {
   const avant = +lire('best') || 0;
+  if (S.valid) return avant;
+  if (S.score) {
+    const liste = lireScores(), partie = { s: S.score, n: S.niveau, t: Math.round(S.gTime), d: Date.now(), m: mode };
+    garder('scores', JSON.stringify([...liste, partie].sort((a, b) => b.s - a.s).slice(0, 10)));
+    derniere = partie.d;
+  }
   garder('best', Math.max(avant, S.score));
   garder('niveau', Math.max(+lire('niveau') || 1, S.niveau));
   return avant;
 }
+const nombre = x => Number.isFinite(x) && x >= 0;
+let derniere = 0; // date de la dernière partie notée, mise en valeur dans le tableau
+// Avant le tableau, seul le record était gardé : il en devient la première ligne.
+function lireScores() {
+  let l = null; try { l = JSON.parse(lire('scores')); } catch (e) {}
+  if (Array.isArray(l)) return l.filter(x => x && nombre(x.s) && nombre(x.n));
+  const best = +lire('best') || 0;
+  return best ? [{ s: best, n: +lire('niveau') || 1 }] : [];
+}
+const MODES = { jour: '🔥 défi', duel: '⚔️ duel', robot: '🤖 robot' };
+function tableau() {
+  tour++; S.phase = 'scores';
+  const liste = lireScores(), total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
+  $('sListe').replaceChildren(...liste.map((x, i) => {
+    const li = document.createElement('li'), jour = nombre(x.d) ? new Date(x.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
+    li.classList.toggle('nouveau', !!x.d && x.d === derniere);
+    for (const [e, t] of [['span', i + 1], ['b', x.s], ['span', `niv. ${x.n}${nombre(x.t) ? ' · ' + duree(x.t) : ''}`], ['span', Object.hasOwn(MODES, x.m) ? MODES[x.m] : jour]]) li.append(Object.assign(document.createElement(e), { textContent: t }));
+    return li;
+  }));
+  $('sVide').style.display = liste.length ? 'none' : '';
+  $('sDuel').textContent = total ? `👑 ${total} couronne${total > 1 ? 's' : ''} en duel · série en cours : ${suite}` : '';
+  ecran('scores');
+}
+$('scoresBtn').onclick = tableau;
+$('sJouer').onclick = () => commencer(() => startGame());
+$('sFermer').onclick = () => accueil();
 function finir() {
   tour++;
   S.phase = 'over';
   const avant = noterRecord();
-  if (S.seed === graineDuJour()) garder('defi', JSON.stringify({ g: S.seed, s: Math.max(S.score, scoreDuJour() || 0) }));
+  if (S.seed === graineDuJour() && !S.valid) garder('defi', JSON.stringify({ g: S.seed, s: Math.max(S.score, scoreDuJour() || 0) }));
   $('over').className = 'ov';
   ecran('over');
   $('choix').classList.remove('on');
@@ -460,7 +490,7 @@ function accueil() {
 const couronnes = n => n > 5 ? '👑 × ' + n : '👑'.repeat(n);
 function afficherAccueil() {
   const best = +lire('best') || 0, jour = scoreDuJour(), n = joursDeSuite();
-  $('record').textContent = best ? `🏆 Ton record : ${best} · niveau ${+lire('niveau') || 1}` : '';
+  $('record').textContent = best ? `Record : ${best}` : '';
   const total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
   $('duelTxt').textContent = total ? `${suite ? couronnes(suite) + ' de suite · ' : ''}${total} couronne${total > 1 ? 's' : ''} au total` : 'En direct, chacun son téléphone';
   $('serie').textContent = n;
@@ -494,7 +524,8 @@ const ETAPES = [
 let etape = 0;
 function tuto(depuisAide = false) {
   Jeu.duel?.quitter();
-  Object.assign(S, { phase: 'tuto', lives: 3, score: 0, streak: 0, niveau: 1, bouclier: false, gel: 0, gTime: 0, sTime: 6, limit: 8.5, seq: null, essai: false });
+  Object.assign(S, { phase: 'tuto', lives: 3, score: 0, streak: 0, niveau: 1, gel: 0, gTime: 0, sTime: 6, limit: 8.5, seq: null, essai: false, valid: null });
+  $('app').classList.remove('enValid');
   garder('tuto', '1');
   ensuite = depuisAide ? null : () => startGame();
   ecran(null);
@@ -556,7 +587,7 @@ window.QP = {
   // Affiche une situation précise, hors partie.
   show(id) { Jeu.duel?.quitter(); nouvellePartie(0); S.seq = null; jouer(SC.find(s => s.id === id)); }
 };
-Object.assign(Jeu, { $, S, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
+Object.assign(Jeu, { $, S, SC, serie, seuil, jouer, sonNiveau, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
   battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, jourJoue, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause });
 accueil();
 })();

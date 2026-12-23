@@ -13,13 +13,12 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=5">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
 <div id="app" class="surAccueil">
   <header id="hud">
     <div class="points"><div id="score">0</div><div id="niveau">Niveau 1</div></div>
-    <div id="bouclier" role="img" aria-label="Bouclier actif">🛡️</div>
     <div id="lives" role="img">❤️❤️❤️</div>
     <div id="clock">0:00</div>
     <button id="pauseBtn" class="rondBtn" aria-label="Mettre en pause">⏸</button>
@@ -27,6 +26,14 @@
   </header>
   <div id="tbar"><div id="tfill"></div></div>
   <div id="adversaire"><span id="aNom"></span><span id="aVies"></span><span id="aNiveau"></span><b id="aScore"></b></div>
+  <div id="barreValid">
+    <button id="vAvant" aria-label="Situation précédente">◀</button>
+    <span id="vNom"></span>
+    <button id="vApres" aria-label="Situation suivante">▶</button>
+    <button id="vOk" aria-label="Situation bonne">✅</button><button id="vNon" aria-label="Situation à revoir">❌</button>
+    <button id="vPlus">+500</button><button id="vMonter">Niveau +</button>
+    <button id="vRegler" aria-label="Retour aux réglages">⚙️</button>
+  </div>
   <main id="stage">
     <svg id="svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"></svg>
     <div id="combo">x2</div>
@@ -54,11 +61,11 @@
 
   <!-- Accueil -->
   <div class="ov on" id="accueil">
+    <button id="reglages" class="rondBtn" aria-label="Réglages">⚙️</button>
     <h1>QUI PASSE<span class="losange"><b>?</b></span></h1>
     <p class="accroche">Tu connais tes priorités ?<br>3 vies pour le prouver.</p>
     <div id="chal" class="banner"></div>
     <button class="btn geant" id="play">JOUER</button>
-    <button class="btn defi" id="duelBtn">⚔️ DÉFIER UN POTE<small id="duelTxt"></small></button>
     <section id="duel" aria-label="Défier un pote">
       <button id="duelX" aria-label="Fermer">✕</button>
       <h2>DÉFIE UN POTE</h2>
@@ -73,10 +80,66 @@
       <p id="duelMsg" role="alert"></p>
       <button class="btn sec" id="duelRobot">🤖 S’ENTRAÎNER CONTRE LE ROBOT</button>
     </section>
+    <button class="btn defi" id="duelBtn">⚔️ DÉFIER UN POTE<small id="duelTxt"></small></button>
     <button class="carteJour" id="defiJour"><span class="flamme">🔥<b id="serie">0</b></span><span><b>Défi du jour</b><small id="jourTxt"></small></span></button>
-    <button class="btn sec" id="tutoBtn">Comment jouer</button>
-    <div id="record"></div>
+    <div class="duo"><button class="btn sec" id="scoresBtn">🏆 Scores<small id="record"></small></button><button class="btn sec" id="tutoBtn">Comment jouer</button></div>
     <div class="small">Prototype. Règles à faire valider par un moniteur.</div>
+  </div>
+
+  <!-- Tableau des scores -->
+  <div class="ov feuille" id="scores">
+    <h2>🏆 SCORES</h2>
+    <ol id="sListe"></ol>
+    <p id="sVide">Aucune partie pour l’instant. À toi de jouer !</p>
+    <div id="sDuel" class="banner"></div>
+    <p class="small">Tes 10 meilleures parties, gardées sur ce téléphone.</p>
+    <div class="duo"><button class="btn sec" id="sFermer">ACCUEIL</button><button class="btn" id="sJouer">JOUER</button></div>
+  </div>
+
+  <!-- Mode validation -->
+  <div class="ov feuille" id="validation">
+    <h2>VALIDATION</h2>
+    <form id="vCode">
+      <label for="vMot">Code d’accès</label>
+      <div class="codebox"><input id="vMot" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12"><button>ENTRER</button></div>
+      <p id="vErr" role="alert"></p>
+    </form>
+    <div id="vPanneau" hidden>
+      <section>
+        <h3>Partir où je veux</h3>
+        <span>Niveau</span><div class="pastilles" id="vNiveaux"></div>
+        <label for="vPoints">Points</label>
+        <div class="codebox"><input id="vPoints" type="number" inputmode="numeric" min="0" max="999999" value="0"><div class="pastilles" id="vAjouts"></div></div>
+        <span>Vies</span><div class="pastilles" id="vVies"></div>
+        <label><input type="checkbox" id="vFige"> Temps arrêté</label>
+        <label><input type="checkbox" id="vInfini"> Vies infinies</label>
+        <label><input type="checkbox" id="vReponse"> Montrer la réponse</label>
+        <p id="vResume"></p>
+        <button class="btn" id="vLancer">LANCER LA PARTIE</button>
+      </section>
+      <section>
+        <h3>Revoir les situations</h3>
+        <p id="vBilan"></p>
+        <button class="btn" id="vReprendre">PASSER EN REVUE</button>
+        <label for="vSituation">Aller à une situation</label>
+        <select id="vSituation"></select>
+        <button class="btn sec" id="vVoir">VOIR CELLE-CI</button>
+        <button class="btn sec" id="vRapport">COPIER LE RAPPORT</button>
+        <textarea id="vTexte" rows="4" readonly aria-label="Rapport"></textarea>
+        <button class="btn sec" id="vEffRevue"></button>
+      </section>
+      <section>
+        <h3>Duel</h3>
+        <button class="btn sec" id="vRobot">DUEL CONTRE LE ROBOT</button>
+        <button class="btn sec" id="vBombe">VOIR LA BOMBE</button>
+        <button class="btn sec" id="vCouronne">VOIR LA COURONNE</button>
+      </section>
+      <section>
+        <h3>Remise à zéro</h3>
+        <button class="btn sec" id="vEffScores"></button>
+      </section>
+    </div>
+    <button class="btn sec" id="vFermer">ACCUEIL</button>
   </div>
 
   <!-- Vie perdue -->
@@ -140,10 +203,11 @@
   </div>
   <canvas id="feu" aria-hidden="true"></canvas>
 </div>
-<script src="js/scenes.js?v=5"></script>
-<script src="js/dessin.js?v=5"></script>
-<script src="js/jeu.js?v=5"></script>
-<script src="js/relais.js?v=5"></script>
-<script src="js/duel.js?v=5"></script>
+<script src="js/scenes.js?v=6"></script>
+<script src="js/dessin.js?v=6"></script>
+<script src="js/jeu.js?v=6"></script>
+<script src="js/relais.js?v=6"></script>
+<script src="js/duel.js?v=6"></script>
+<script src="js/validation.js?v=6"></script>
 </body>
 </html>
