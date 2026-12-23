@@ -1,4 +1,99 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Qui passe ?</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;padding:24px}h1{font-size:46px;margin:0}span{color:#facc15}</style></head>
-<body><h1>QUI <span>PASSE ?</span></h1><p>🚦 Le jeu arrive bientôt ici.</p></body></html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Qui passe ?</title>
+<meta name="description" content="Le jeu qui t’apprend les priorités du code de la route. 90 secondes, 3 vies : touche les véhicules dans l’ordre où ils passent.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101a33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" class="surAccueil">
+  <header id="hud">
+    <div id="score">0</div>
+    <div id="lives" role="img">❤️❤️❤️</div>
+    <div id="clock">90 s</div>
+    <button id="pauseBtn" class="rondBtn" aria-label="Mettre en pause">⏸</button>
+    <button id="mute" class="rondBtn" aria-label="Couper le son">🔊</button>
+  </header>
+  <div id="tbar"><div id="tfill"></div></div>
+  <main id="stage">
+    <svg id="svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"></svg>
+    <div id="combo">x2</div>
+    <div id="hint"></div>
+    <div id="float"></div>
+    <div id="blast"></div>
+  </main>
+  <section id="choix">
+    <p id="question"></p>
+    <div id="reponses"><button class="btn sec" id="choix0"></button><button class="btn sec" id="choix1"></button></div>
+  </section>
+
+  <!-- Tutoriel posé sur le plateau -->
+  <div id="tuto">
+    <svg id="pointe"><polygon/></svg>
+    <div id="main">👆</div>
+    <div id="bulle" role="dialog" aria-live="polite">
+      <p id="tutoTxt"></p>
+      <div class="pied"><span id="tutoNum"></span><button class="btn" id="tutoSuivant">Suivant</button></div>
+    </div>
+    <button id="tutoX" aria-label="Fermer l’explication">✕</button>
+  </div>
+
+  <!-- Accueil -->
+  <div class="ov on" id="accueil">
+    <h1>QUI PASSE<span class="losange"><b>?</b></span></h1>
+    <p class="accroche">Tu connais tes priorités ?<br>90 secondes pour le prouver.</p>
+    <div id="chal" class="banner"></div>
+    <button class="btn geant" id="play">JOUER</button>
+    <button class="carteJour" id="defiJour"><span class="flamme">🔥<b id="serie">0</b></span><span><b>Défi du jour</b><small id="jourTxt"></small></span></button>
+    <button class="btn sec" id="tutoBtn">Comment jouer</button>
+    <div id="record"></div>
+    <div class="codebox">
+      <input id="codeIn" aria-label="Code défi" placeholder="Code défi d’un pote" inputmode="text" autocomplete="off">
+      <button id="codeBtn">OK</button>
+    </div>
+    <div class="small">Prototype. Règles à faire valider par un moniteur.</div>
+  </div>
+
+  <!-- Vie perdue -->
+  <div class="ov" id="card">
+    <h2 id="cTitle"></h2>
+    <span class="chip" id="cTag"></span>
+    <p id="cExpl"></p>
+    <p id="cOrder"></p>
+    <button class="btn" id="cNext">CONTINUER</button>
+  </div>
+
+  <div class="ov" id="pause">
+    <h2>Pause</h2>
+    <button class="btn" id="reprendre">REPRENDRE</button>
+    <button class="btn sec" id="quitter">ACCUEIL</button>
+  </div>
+
+  <!-- Fin de partie -->
+  <div class="ov" id="over">
+    <div id="overTitre"></div>
+    <p id="oSous"></p>
+    <div class="scoreFin"><span id="oScore">0</span> <small>points</small></div>
+    <div id="oBest"></div>
+    <div id="oVs" class="banner"></div>
+    <div id="oRegle"></div>
+    <button class="btn" id="again">REJOUER</button>
+    <div class="duo"><button class="btn sec" id="home">ACCUEIL</button><button class="btn sec" id="share">DÉFIER</button></div>
+    <textarea id="shareTxt" rows="3" readonly aria-label="Message de défi"></textarea>
+  </div>
+</div>
+<script src="js/scenes.js"></script>
+<script src="js/dessin.js"></script>
+<script src="js/jeu.js"></script>
+</body>
+</html>

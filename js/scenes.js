@@ -1,0 +1,173 @@
+/* Situations de jeu. Format et règles de dessin : docs/CONTRAT.md.
+   Chaque règle porte sa référence (src) ; toutes restent à faire valider par un moniteur diplômé. */
+(function (root) {
+const v = (id, nom, type, from, to, extra) => Object.assign({ id, nom, type, from, to }, extra);
+const auto = (id, nom, from, to, extra) => v(id, nom, 'voiture', from, to, extra);
+const pieton = (id, bras, extra) => Object.assign({ id, nom: 'piéton', type: 'pieton', bras }, extra);
+
+const feuxNS = { S: 'vert', N: 'vert', E: 'rouge', W: 'rouge' };
+const feuxEW = { S: 'rouge', N: 'rouge', E: 'vert', W: 'vert' };
+const cedezEW = { N: 'prio', S: 'prio', E: 'cedez', W: 'cedez' };
+const stopEW = { N: 'prio', S: 'prio', E: 'stop', W: 'stop' };
+const cedez4 = { N: 'cedez', E: 'cedez', S: 'cedez', W: 'cedez' };
+const droite4 = { N: 'droite', E: 'droite', S: 'droite', W: 'droite' };
+
+const SC = [
+  /* ---- Niveau 1 : feux ---- */
+  { id: 'feu-1', lvl: 1, tag: 'Feux tricolores', map: 'croix', env: 'ville', signs: feuxNS,
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'E', 'W')], order: ['A', 'B'], src: 'R412-30',
+    expl: 'La bleue a le feu vert : elle passe. La jaune attend son feu vert.' },
+  { id: 'feu-2', lvl: 1, tag: 'Feux tricolores', map: 'croix', env: 'ville', signs: feuxNS,
+    v: [auto('A', 'verte', 'N', 'S'), auto('B', 'bleue', 'W', 'S')], order: ['A', 'B'], src: 'R412-30',
+    expl: 'La verte a le feu vert. La bleue a le feu rouge : elle attend, même pour tourner à droite.' },
+  { id: 'feu-3', lvl: 1, tag: 'Feux tricolores', map: 'croix', env: 'plage', signs: feuxEW,
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'E', 'W')], order: ['B', 'A'], src: 'R412-30',
+    expl: 'Cette fois, c’est la jaune qui a le feu vert. La bleue attend.' },
+
+  /* ---- Niveau 2 : stop, cédez-le-passage, route prioritaire ---- */
+  { id: 'stop-1', lvl: 2, tag: 'Stop', map: 'croix', env: 'campagne', signs: stopEW,
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'E', 'W')], order: ['A', 'B'], src: 'R415-6',
+    expl: 'STOP et ligne blanche continue : la jaune marque l’arrêt et laisse passer la bleue.' },
+  { id: 'cedez-1', lvl: 2, tag: 'Cédez-le-passage', map: 'croix', env: 'ville', signs: cedezEW,
+    v: [auto('A', 'verte', 'N', 'S'), auto('B', 'violette', 'W', 'E')], order: ['A', 'B'], src: 'R415-7',
+    expl: 'Triangle pointe en bas et ligne en pointillés : la violette laisse passer la verte.' },
+  { id: 'prio-1', lvl: 2, tag: 'Route prioritaire', map: 'croix', arms: ['S', 'E', 'W'], env: 'campagne',
+    signs: { E: 'prio', W: 'prio', S: 'cedez' },
+    v: [auto('A', 'bleue', 'W', 'E'), auto('B', 'jaune', 'S', 'W')], order: ['A', 'B'], src: 'R415-7',
+    expl: 'Losange jaune : la bleue est sur la route prioritaire. La jaune a un cédez-le-passage.' },
+  { id: 'inter-1', lvl: 2, tag: 'Priorité à la prochaine intersection', map: 'croix', env: 'montagne',
+    signs: { E: 'inter', W: 'inter', N: 'stop', S: 'stop' },
+    v: [auto('A', 'bleue', 'E', 'W'), auto('B', 'jaune', 'N', 'S')], order: ['A', 'B'], src: 'R415-6',
+    expl: 'Triangle à flèche barrée d’un trait fin : la bleue a la priorité à cette intersection, même si la jaune arrive à sa droite. La jaune a un STOP.' },
+
+  /* ---- Niveau 3 : priorité à droite ---- */
+  { id: 'pad-1', lvl: 3, tag: 'Priorité à droite', map: 'croix', env: 'ville', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'E', 'W')], order: ['B', 'A'], src: 'R415-5',
+    expl: 'Ni panneau ni ligne au sol : priorité à droite. La jaune arrive à droite de la bleue, elle passe en premier.' },
+  { id: 'pad-2', lvl: 3, tag: 'Priorité à droite', map: 'croix', env: 'hiver', signs: {},
+    v: [auto('A', 'verte', 'W', 'E'), auto('B', 'violette', 'S', 'N')], order: ['B', 'A'], src: 'R415-5',
+    expl: 'Priorité à droite : pour la verte, la violette arrive par la droite.' },
+  { id: 'pad-3', lvl: 3, tag: 'Priorité à droite', map: 'croix', env: 'ville', signs: {},
+    v: [auto('A', 'bleue', 'S', 'E'), auto('B', 'jaune', 'W', 'E')], order: ['A', 'B'], src: 'R415-5',
+    expl: 'Piège ! La bleue tourne, mais elle arrive à droite de la jaune : elle passe d’abord.' },
+  { id: 'pad-4', lvl: 3, tag: 'Priorité à droite', map: 'croix', env: 'plage', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'E', 'W'), auto('C', 'verte', 'N', 'S')], order: ['C', 'B', 'A'], src: 'R415-5',
+    expl: 'La verte n’a personne à sa droite : elle passe. Puis la jaune, puis la bleue.' },
+  { id: 'pad-5', lvl: 3, tag: 'Panneau « priorité à droite »', map: 'croix', env: 'campagne', signs: droite4,
+    v: [auto('A', 'violette', 'N', 'S'), auto('B', 'verte', 'W', 'E')], order: ['B', 'A'], src: 'R415-5',
+    expl: 'Le triangle avec une croix annonce une priorité à droite. La verte arrive à droite de la violette : elle passe d’abord.' },
+  { id: 'finprio-1', lvl: 3, tag: 'Fin de route prioritaire', map: 'croix', env: 'ville', signs: { S: 'finprio', N: 'finprio' },
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'verte', 'E', 'W')], order: ['B', 'A'], src: 'R415-5',
+    expl: 'Losange barré : la bleue n’est plus prioritaire. La priorité à droite s’applique, la verte passe d’abord.' },
+  { id: 'clignotant-1', lvl: 3, tag: 'Feu orange clignotant', map: 'croix', env: 'ville',
+    signs: { N: 'clignotant', S: 'clignotant', E: 'clignotant', W: 'clignotant' },
+    v: [auto('A', 'jaune', 'S', 'N'), auto('B', 'bleue', 'E', 'W')], order: ['B', 'A'], src: 'R412-32 et R415-5',
+    expl: 'Orange clignotant et aucun panneau : le feu ne donne pas la priorité, c’est la priorité à droite. La bleue passe d’abord.' },
+
+  /* ---- Niveau 4 : tourner à gauche, croisements, sorties ---- */
+  { id: 'gauche-1', lvl: 4, tag: 'Tourner à gauche', map: 'croix', env: 'ville', signs: feuxNS,
+    v: [auto('A', 'bleue', 'S', 'W'), auto('B', 'jaune', 'N', 'S')], order: ['B', 'A'], src: 'R415-4',
+    expl: 'Les deux ont le vert. Pour tourner à gauche, la bleue laisse passer la jaune qui arrive en face.' },
+  { id: 'gauche-2', lvl: 4, tag: 'Tourner à gauche', map: 'croix', env: 'hiver', signs: {},
+    v: [auto('A', 'violette', 'N', 'E'), auto('B', 'verte', 'S', 'N')], order: ['B', 'A'], src: 'R415-4',
+    expl: 'Personne à droite. La violette tourne à gauche : elle cède à la verte qui arrive en face.' },
+  { id: 'gauche-3', lvl: 4, tag: 'Stop + tourner à gauche', map: 'croix', env: 'campagne', signs: stopEW,
+    v: [auto('A', 'bleue', 'N', 'E'), auto('B', 'jaune', 'S', 'N'), auto('C', 'verte', 'E', 'W')], order: ['B', 'A', 'C'], src: 'R415-4 et R415-6',
+    expl: 'La verte a un STOP : elle passe en dernier. La bleue tourne à gauche : elle laisse d’abord passer la jaune d’en face.' },
+  { id: 'gauche-4', lvl: 4, tag: 'Feux + tourner à gauche', map: 'croix', env: 'ville', signs: feuxNS,
+    v: [auto('A', 'jaune', 'N', 'S'), auto('B', 'bleue', 'S', 'W'), auto('C', 'violette', 'E', 'W')], order: ['A', 'B', 'C'], src: 'R415-4 et R412-30',
+    expl: 'La bleue tourne à gauche : elle laisse passer la jaune d’en face. La violette attend que son feu passe au vert.' },
+  { id: 'gauche-5', lvl: 4, tag: 'Priorité + tourner à gauche', map: 'croix', arms: ['S', 'E', 'W'], env: 'montagne',
+    signs: { W: 'inter', E: 'inter', S: 'cedez' },
+    v: [auto('A', 'bleue', 'W', 'E'), auto('B', 'jaune', 'E', 'S'), auto('C', 'verte', 'S', 'W')], order: ['A', 'B', 'C'], src: 'R415-4 et R415-7',
+    expl: 'La bleue et la jaune ont la priorité sur la verte. La jaune tourne à gauche : elle laisse d’abord passer la bleue d’en face.' },
+  { id: 'etroit-1', lvl: 4, tag: 'Passage étroit', map: 'etroit', env: 'campagne', signs: { S: 'etroitCede', N: 'etroitPrio' },
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'N', 'S')], order: ['B', 'A'], src: 'Panneaux B15 et C18',
+    expl: 'Panneau rond à flèche rouge : la bleue cède le passage à la jaune, qui arrive en face.' },
+  { id: 'etroit-2', lvl: 4, tag: 'Passage étroit', map: 'etroit', env: 'hiver', signs: { S: 'etroitPrio', N: 'etroitCede' },
+    v: [auto('A', 'verte', 'S', 'N'), auto('B', 'violette', 'N', 'S')], order: ['A', 'B'], src: 'Panneaux B15 et C18',
+    expl: 'Panneau carré bleu à flèche blanche : la verte a la priorité sur la violette, qui arrive en face.' },
+  { id: 'pente-1', lvl: 4, tag: 'Route étroite en forte pente', map: 'pente', haut: 'N', axe: 'aucun', env: 'montagne', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'N', 'S')], order: ['A', 'B'], src: 'R414-3',
+    expl: 'En forte pente, si le croisement est difficile, celui qui descend s’arrête le premier. La bleue monte : elle passe.' },
+  { id: 'obstacle-1', lvl: 4, tag: 'Obstacle sur ta voie', map: 'route', obstacle: 'S', env: 'ville', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'N', 'S')], order: ['B', 'A'], src: 'Règle de conduite enseignée, voir R414-1',
+    expl: 'Des travaux occupent la voie de la bleue : elle doit empiéter en face, donc elle laisse d’abord passer la jaune.' },
+  { id: 'sortie-1', lvl: 4, tag: 'Sortie de parking', map: 'sortie', env: 'ville', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'E', 'N')], order: ['A', 'B'], src: 'R415-9',
+    expl: 'Piège ! La jaune arrive à droite, mais elle sort d’un parking : pas de priorité à droite pour elle, elle cède à tout le monde.' },
+
+  /* ---- Niveau 5 : piétons, vélos, bus, tram, secours ---- */
+  { id: 'pieton-1', lvl: 5, tag: 'Piéton et virage', map: 'croix', env: 'ville', signs: feuxNS, zebra: ['E'],
+    v: [auto('A', 'bleue', 'S', 'E'), pieton('P', 'E', { feu: 'vert' })], order: ['P', 'A'], src: 'R415-11',
+    expl: 'La bleue a le vert, mais elle tourne : elle laisse d’abord traverser le piéton dans la rue où elle s’engage.' },
+  { id: 'pieton-2', lvl: 5, tag: 'Passage piéton', map: 'route', env: 'plage', signs: { S: 'pieton', N: 'pieton' }, zebra: ['milieu'],
+    v: [auto('A', 'verte', 'S', 'N'), pieton('P', 'milieu')], order: ['P', 'A'], src: 'R415-11',
+    expl: 'Le piéton s’engage sur le passage : la verte s’arrête et le laisse traverser.' },
+  { id: 'pieton-3', lvl: 5, tag: 'Piéton sans passage, en ville', map: 'route', env: 'ville', signs: {},
+    v: [auto('A', 'jaune', 'S', 'N'), pieton('P', 'milieu')], order: ['P', 'A'], src: 'R415-11, R412-37 et R412-39',
+    expl: 'Pas de passage piéton à moins de 50 m : le piéton a le droit de traverser ici. Il s’engage, la jaune le laisse passer.' },
+  { id: 'pieton-4', lvl: 5, tag: 'Piéton sans passage, hors ville', map: 'route', env: 'campagne', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), pieton('P', 'milieu')], order: ['P', 'A'], src: 'R415-11, R412-37 et R412-39',
+    expl: 'Piège ! Même hors agglomération, s’il n’y a pas de passage à moins de 50 m, on laisse passer le piéton qui s’engage. Lui doit vérifier la distance et la vitesse des voitures avant.' },
+  { id: 'pieton-5', lvl: 5, tag: 'Feu piéton rouge', map: 'croix', env: 'ville', signs: feuxNS, zebra: ['N'],
+    v: [auto('A', 'violette', 'S', 'N'), pieton('P', 'N', { feu: 'rouge' })], order: ['A', 'P'], src: 'R412-38',
+    expl: 'La violette a le feu vert, elle passe. Le piéton attend que son bonhomme passe au vert.' },
+  { id: 'rencontre-1', lvl: 5, tag: 'Zone de rencontre', map: 'route', env: 'ville', axe: 'aucun', signs: { S: 'rencontre', N: 'rencontre' },
+    v: [auto('A', 'bleue', 'S', 'N'), pieton('P', 'milieu')], order: ['P', 'A'], src: 'R110-2 et R415-11',
+    expl: 'Zone de rencontre : les piétons ont la priorité et peuvent marcher sur la chaussée. Les véhicules roulent à 20 km/h maximum.' },
+  { id: 'velo-1', lvl: 5, tag: 'Vélo et virage à droite', map: 'croix', env: 'ville', signs: feuxNS, piste: 'S',
+    v: [auto('A', 'bleue', 'S', 'E'), v('B', 'vélo', 'velo', 'S', 'N', { piste: true })], order: ['B', 'A'], src: 'R415-3',
+    expl: 'La bleue tourne à droite et coupe la piste cyclable : elle laisse d’abord passer le vélo qui va tout droit.' },
+  { id: 'bus-1', lvl: 5, tag: 'Bus qui quitte son arrêt', map: 'route', env: 'ville', arret: 'S', signs: {},
+    v: [auto('A', 'jaune', 'S', 'N'), v('B', 'bus', 'bus', 'arret', 'N')], order: ['B', 'A'], src: 'R412-11',
+    expl: 'En agglomération, on ralentit et on s’arrête s’il le faut pour laisser le bus quitter son arrêt.' },
+  { id: 'tram-1', lvl: 5, tag: 'Tramway', map: 'croix', env: 'ville', rails: 'EW', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), v('B', 'tram', 'tram', 'W', 'E')], order: ['B', 'A'], src: 'R422-3',
+    expl: 'Piège ! La bleue arrive à droite, mais ici, sans feu ni panneau, c’est le tram qui passe d’abord : il roule sur des rails.' },
+  { id: 'secours-1', lvl: 5, tag: 'Véhicule prioritaire', map: 'croix', env: 'ville', signs: feuxNS,
+    v: [auto('A', 'bleue', 'S', 'N'), v('B', 'pompiers', 'pompiers', 'E', 'W', { sirene: true })], order: ['B', 'A'], src: 'R415-12',
+    expl: 'Pompiers avec gyrophare et sirène : on les laisse passer, même si on a le feu vert.' },
+  { id: 'secours-2', lvl: 5, tag: 'Véhicule prioritaire', map: 'croix', env: 'plage', signs: stopEW,
+    v: [auto('A', 'verte', 'N', 'S'), v('B', 'SAMU', 'ambulance', 'W', 'E', { sirene: true })], order: ['B', 'A'], src: 'R415-12',
+    expl: 'Même au STOP, le SAMU avec gyrophare et sirène passe d’abord : la verte lui cède le passage.' },
+
+  /* ---- Niveau 6 : ronds-points et voie rapide ---- */
+  { id: 'giratoire-1', lvl: 6, tag: 'Carrefour à sens giratoire', map: 'rondpoint', env: 'campagne', signs: cedez4, annonce: 'giratoire',
+    v: [auto('A', 'jaune', 'anneau', 'E', { at: 'W' }), auto('B', 'bleue', 'S', 'N')], order: ['A', 'B'], src: 'R415-10',
+    expl: 'Cédez-le-passage à l’entrée : la bleue laisse passer la jaune qui tourne déjà dans l’anneau.' },
+  { id: 'giratoire-2', lvl: 6, tag: 'Carrefour à sens giratoire', map: 'rondpoint', env: 'ville', signs: cedez4, annonce: 'giratoire',
+    v: [v('A', 'vélo', 'velo', 'anneau', 'W', { at: 'E' }), v('B', 'bus', 'bus', 'N', 'S')], order: ['A', 'B'], src: 'R415-10',
+    expl: 'Même un vélo : il est déjà dans l’anneau, le bus attend pour entrer.' },
+  { id: 'rondpoint-pad', lvl: 6, tag: 'Rond-point sans cédez-le-passage', map: 'rondpoint', env: 'ville', signs: droite4,
+    v: [auto('A', 'verte', 'anneau', 'E', { at: 'W' }), auto('B', 'violette', 'S', 'E')], order: ['B', 'A'], src: 'R415-5',
+    expl: 'Piège rare ! Sans cédez-le-passage à l’entrée, c’est la priorité à droite : la violette entre d’abord, la verte la laisse passer.' },
+  { id: 'insertion-1', lvl: 6, tag: 'Entrée sur autoroute', map: 'insertion', env: 'campagne', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'bretelle', 'N')], order: ['A', 'B'], src: 'R421-3',
+    expl: 'La jaune s’insère depuis la voie d’accélération : elle cède le passage à la bleue, déjà sur l’autoroute.' },
+
+  /* ---- Dépassements : question à deux réponses (mode 'choix') ---- */
+  { id: 'dep-1', lvl: 2, mode: 'choix', tag: 'Ligne continue', map: 'depassement', env: 'campagne', axe: 'continue', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'devant', 'N')], q: 'Tu es la bleue. Tu peux doubler la jaune ?',
+    choix: ['Oui, je peux', 'Non'], bon: 1, src: 'R412-19',
+    expl: 'Ligne continue : interdit de la franchir ou de la chevaucher pour doubler une voiture.' },
+  { id: 'dep-2', lvl: 3, mode: 'choix', tag: 'Ligne discontinue', map: 'depassement', env: 'campagne', axe: 'T1', signs: {},
+    v: [auto('A', 'verte', 'S', 'N'), auto('B', 'jaune', 'devant', 'N')], q: 'Tu es la verte. Personne en face. Tu peux doubler ?',
+    choix: ['Oui, je peux', 'Non'], bon: 0, src: 'R414-4',
+    expl: 'Traits courts et très espacés : tu peux doubler, si la voie est libre et la visibilité bonne.' },
+  { id: 'dep-3', lvl: 4, mode: 'choix', tag: 'Dépassement et voiture en face', map: 'depassement', env: 'plage', axe: 'T1', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'jaune', 'devant', 'N'), auto('C', 'violette', 'N', 'S')], q: 'Tu es la bleue. Tu peux doubler la jaune maintenant ?',
+    choix: ['Oui, je peux', 'Non'], bon: 1, src: 'R414-4',
+    expl: 'La ligne le permet, mais une voiture arrive en face : tu attends que la voie soit libre.' },
+  { id: 'dep-4', lvl: 5, mode: 'choix', tag: 'Ligne de dissuasion', map: 'depassement', env: 'montagne', axe: 'T3', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), v('B', 'tracteur', 'tracteur', 'devant', 'N')], q: 'Tu es la bleue. Tu peux doubler le tracteur, qui roule très lentement ?',
+    choix: ['Oui, je peux', 'Non'], bon: 0, src: 'Ligne T3, instruction sur la signalisation, 7e partie',
+    expl: 'Traits rapprochés : ligne de dissuasion. Elle n’est faite que pour doubler un véhicule très lent, comme ce tracteur, si la voie est libre.' },
+  { id: 'dep-5', lvl: 6, mode: 'choix', tag: 'Ligne mixte', map: 'depassement', env: 'campagne', axe: 'mixte', signs: {},
+    v: [auto('A', 'violette', 'S', 'N'), auto('B', 'jaune', 'devant', 'N')], q: 'Tu es la violette. Les pointillés sont de ton côté. Tu peux doubler ?',
+    choix: ['Oui, je peux', 'Non'], bon: 0, src: 'R412-20',
+    expl: 'Ligne mixte : seule compte la ligne la plus proche de toi. Elle est en pointillés, tu peux doubler si la voie est libre et si tu te rabats avant la fin des pointillés.' }
+];
+root.SC = SC;
+if (typeof module !== 'undefined') module.exports = { SC };
+})(typeof window !== 'undefined' ? window : globalThis);
