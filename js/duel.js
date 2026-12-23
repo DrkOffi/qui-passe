@@ -12,6 +12,7 @@ let P = null; // sa partie privée : relais, horloge, manche
 
 /* ---------- Liaison ---------- */
 function ouvrir({ code = null, hote = true, robot = false }) {
+  $('qr').hidden = true;
   Jeu.accueil(); // ferme aussi un duel précédent
   S.phase = 'duel';
   D = S.duel = { ...VIDE, phase: 'connexion', role: hote ? 'h' : 'i', code };
@@ -203,7 +204,6 @@ function tic() {
 function partie() {
   D.phase = 'partie'; S.n = 0;
   const p = P, m = P.m; setTimeout(() => { if (P === p && P.m === m) $('decompte').classList.remove('on'); }, 650);
-  Jeu.jourJoue();
   Jeu.suivante(); barre(); informer();
 }
 const limiteDuel = (score, sec) => sec < SUBITE ? Jeu.limite(score) : Math.max(1, Jeu.limite(score) - 0.5 * (1 + Math.floor((sec - SUBITE) / 30)));
@@ -279,7 +279,7 @@ function rejoindre(txt) {
   if (code && !(D && D.role === 'h' && D.code === code)) { $('codeIn').value = code; return ouvrir({ code, hote: false }); }
   if (!code && Jeu.defier(txt)) return;
   if (!P) ouvrirPanneau();
-  $('duelMsg').textContent = code ? 'C’est ton propre code : envoie-le à ton pote.' : 'Code invalide. Copie le message de ton pote en entier.';
+  $('duelMsg').textContent = code ? 'C’est ton propre code : envoie-le à ton pote.' : 'Code invalide. Ce sont 4 lettres et chiffres, comme K7M2.';
 }
 function ouvrirPanneau() { if (!$('accueil').classList.contains('duelOuvert')) Jeu.accueil(); $('accueil').classList.add('duelOuvert'); $('duel').className = 'echec'; $('duelInfo').textContent = 'Crée un duel, ou entre le code de ton pote.'; $('duelCreer').textContent = 'CRÉER UN DUEL'; }
 function erreur(txt) {
@@ -292,9 +292,9 @@ function afficherSalon() {
   if (!P || P.autre || P.robot) return;
   const attend = now() - P.debut > 4000, coupe = P.dejaOuvert && P.lien !== 'ouvert';
   $('duel').className = D.role === 'h' ? 'attente' : 'cherche';
-  const pret = D.phase === 'salon', code = D.role === 'h' && !pret ? '·······' : D.code;
+  const pret = D.phase === 'salon', code = D.role === 'h' && !pret ? '····' : D.code;
   if ($('duelCode').textContent !== code) $('duelCode').textContent = code;
-  $('duelCopier').disabled = $('duelPartager').disabled = !pret;
+  $('duelCopier').disabled = $('duelPartager').disabled = $('duelQr').disabled = !pret;
   $('duelInfo').textContent = coupe ? 'Connexion coupée, on la rétablit…' : D.role === 'h' ? pret ? 'Envoie ce code à ton pote. Dès qu’il l’entre, ça démarre tout seul.' : 'On prépare ton duel…'
     : attend ? 'Ton pote n’est pas encore là. Dis-lui d’ouvrir le jeu : ça démarrera tout seul.' : 'On cherche ton pote…';
 }
@@ -308,8 +308,11 @@ $('duelCreer').onclick = creer;
 $('duelCopier').onclick = copierCode;
 $('duelPartager').onclick = async () => {
   await Jeu.partager(`Je te défie sur « Qui passe ? » 🚦 Code : ${D.code}${Jeu.lienVers('duel-' + D.code)}`, $('duelPartager'), $('duelLien'));
-  setTimeout(() => { $('duelPartager').textContent = 'PARTAGER LE LIEN'; }, 2000);
+  setTimeout(() => { $('duelPartager').textContent = 'PARTAGER'; }, 2000);
 };
+// QR code du lien : le pote le scanne avec l'appareil photo et rejoint le duel, sans rien taper.
+$('duelQr').onclick = () => { $('qrDessin').innerHTML = window.QR.svg(Jeu.lienVers('duel-' + D.code).trim() || D.code) || ''; $('qrCode').textContent = D.code; $('qr').hidden = false; };
+$('qrFermer').onclick = () => { $('qr').hidden = true; };
 $('duelRejoindre').onclick = () => { $('codeIn').blur(); rejoindre($('codeIn').value); };
 $('codeIn').onkeydown = e => { if (e.key === 'Enter') $('duelRejoindre').click(); };
 $('duelRobot').onclick = () => ouvrir({ robot: true });
@@ -388,10 +391,17 @@ function semer(n, grain) {
   toile.width = app.clientWidth * d; toile.height = app.clientHeight * d;
   tourne = true; avant = now(); requestAnimationFrame(animer);
 }
+function confettis() {
+  if (calme.matches) return;
+  const l = app.clientWidth, h = app.clientHeight, couleurs = ['#ffcf1f', '#ff5a5f', '#2ee06f', '#38bdf8', '#c084fc', '#fff'];
+  const papier = i => ({ fete: true, frein: 1.3, g: 420, r: alea(4, 8), c: couleurs[i % 6], ruban: alea(5, 12), vie: alea(2, 3.8) });
+  for (const cote of [0, 1]) semer(75, i => ({ ...papier(i), x: cote * l, y: h * 0.55, vx: (cote ? -1 : 1) * alea(80, 900), vy: -alea(350, 1300) }));
+  semer(70, i => ({ ...papier(i), x: alea(0, l), y: -20, vy: alea(20, 220), g: 130, age: -alea(0.3, 1.8) }));
+}
 function animer() {
   const t = now(), dt = Math.min(0.05, (t - avant) / 1000), d = toile.width / app.clientWidth; avant = t;
   encre.setTransform(d, 0, 0, d, 0, 0); encre.clearRect(0, 0, app.clientWidth, app.clientHeight);
-  grains = grains.filter(p => (p.age += dt) < p.vie);
+  grains = grains.filter(p => (p.age += dt) < p.vie && (!p.fete || S.phase === 'over'));
   for (const p of grains) {
     if (p.age < 0) continue;
     const f = Math.exp(-p.frein * dt), k = p.age / p.vie;
@@ -476,11 +486,7 @@ function couronner() {
     [[523, 0], [523, 0.13], [523, 0.26], [698, 0.39], [880, 0.62], [784, 0.78], [880, 0.94]].forEach(([f, t], i) => { note(f, t, i < 3 ? 0.12 : 0.3, 0.24, 'square'); note(f / 2, t, 0.3, 0.2); });
     [698, 880, 1047, 1397].forEach(f => note(f, 1.12, 1.1, 0.16, 'triangle'));
     vibrer([60, 40, 60, 40, 200]);
-    if (calme.matches) return;
-    const l = app.clientWidth, h = app.clientHeight, couleurs = ['#ffcf1f', '#ff5a5f', '#2ee06f', '#38bdf8', '#c084fc', '#fff'];
-    const papier = i => ({ frein: 1.3, g: 420, r: alea(4, 8), c: couleurs[i % 6], ruban: alea(5, 12), vie: alea(2, 3.8) });
-    for (const cote of [0, 1]) semer(75, i => ({ ...papier(i), x: cote * l, y: h * 0.55, vx: (cote ? -1 : 1) * alea(80, 900), vy: -alea(350, 1300) }));
-    semer(70, i => ({ ...papier(i), x: alea(0, l), y: -20, vy: alea(20, 220), g: 130, age: -alea(0.3, 1.8) }));
+    confettis();
   });
   [...$('oCouronnes').children].forEach((c, i) => {
     if (calme.matches) return;
@@ -499,7 +505,7 @@ function joueRobot(b, sec) { // tire le prochain choix : durée et réussite
 // Applique ce choix. Rend les secondes perdues avant la situation suivante.
 function noterRobot(b, choix, sec) {
   b.numero++;
-  if (choix.juste) { Jeu.gagner(b, Jeu.points(++b.streak, choix.reste), sec >= SUBITE); return ROBOT.geste; }
+  if (choix.juste) { Jeu.gagner(b, Jeu.points(++b.streak, choix.reste)); return ROBOT.geste; }
   b.streak = 0;
   b.lives--;
   return ROBOT.carte;
@@ -552,6 +558,7 @@ function apercu(resultat) {
   S.phase = 'over'; S.erreurs = [window.SC[0]]; app.classList.add('enDuel');
   if (resultat === 'defaite') bombe(ecranFin); else ecranFin();
 }
+Jeu.confettis = confettis;
 QP.duel = { apercu, creer, rejoindre, robot: () => ouvrir({ robot: true }), get etat() { return D || VIDE; }, get depart() { return P ? P.t0 : null; }, limite: limiteDuel, joueRobot, noterRobot, joueur };
 const libre = () => !P || !P.autre;
 const lienOuvert = () => { if (/^#duel-/i.test(location.hash) && libre()) { rejoindre(location.hash); return true; } };

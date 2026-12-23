@@ -125,7 +125,7 @@ button{cursor:pointer;touch-action:manipulation}
 .ov.on{display:flex}
 h1,h2,p{margin:0}
 h2{font-size:34px;font-weight:800;line-height:1.1}
-p{line-height:1.45;color:var(--doux);font-size:17px}
+p{line-height:1.45;color:var(--doux);font-size:17px;text-wrap:balance}
 .btn{border:0;border-radius:16px;padding:15px 22px;min-height:48px;font-weight:800;font-size:19px;background:var(--jaune);color:var(--nuit);box-shadow:0 5px 0 #a77f00;width:100%;max-width:320px}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a77f00}
 button:not(.btn):active{transform:scale(.94)}
@@ -142,20 +142,29 @@ button:focus-visible,input:focus-visible{outline:3px solid #7cc7ff;outline-offse
 .small{font-size:12px;color:#a9b5d0}
 
 /* Accueil */
-#accueil{background:linear-gradient(#101a33d0,#101a3366 40%,#101a3366 70%,#101a33e0);gap:12px}
+#accueil{background:linear-gradient(#101a33e6,#101a3300 24%,#101a3300 56%,#101a33e0 78%,#101a33 90%);gap:11px}
 h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacing:-2px;display:flex;flex-direction:column;align-items:center;text-shadow:0 4px 0 #0008}
 .losange{width:1.02em;height:1.02em;margin:.2em 0 .12em;transform:rotate(45deg);background:var(--jaune);border:.09em solid #fff;border-radius:.12em;box-shadow:0 0 0 2px #0003,.06em .06em 0 2px #0006;display:grid;place-items:center;animation:balance 2.6s ease-in-out infinite}
 .losange b{transform:rotate(-45deg);color:var(--nuit);font-size:.86em;letter-spacing:0;text-shadow:none}
 @keyframes balance{0%,100%{transform:rotate(41deg)}50%{transform:rotate(49deg)}}
-.accroche{color:#fff;font-weight:600;font-size:18px;max-width:300px;text-shadow:0 1px 4px #000a}
-.geant{font-size:40px;padding:20px 18px;letter-spacing:2px;border-radius:22px;margin:auto 0;box-shadow:0 7px 0 #a77f00,0 0 0 0 #ffcf1f80;animation:invite 1.8s ease-out infinite}
+.accroche{color:#fff;font-weight:600;font-size:16px;max-width:300px;text-shadow:0 1px 4px #000a}
+.geant{font-size:36px;padding:15px 18px;letter-spacing:2px;border-radius:22px;margin:auto 0 5px;box-shadow:0 7px 0 #a77f00,0 0 0 0 #ffcf1f80;animation:invite 1.8s ease-out infinite}
 .geant::before{content:"";display:inline-block;border-left:.72em solid;border-block:.42em solid #0000;margin-right:.35em}
 @keyframes invite{70%,100%{box-shadow:0 7px 0 #a77f00,0 0 0 20px #ffcf1f00}}
 #accueil:not(.duelOuvert){justify-content:flex-start}
-#accueil h1{margin-top:26px;font-size:clamp(46px,15vw,78px)}
+/* Titre au tiers de l'écran, juste au-dessus du carrefour ; JOUER juste dessous (23/12/2026). */
+#accueil h1{margin-top:max(34px,calc(33dvh - 205px));font-size:clamp(40px,min(15vw,7.2dvh),78px)}
+#accueil .accroche{background:#101a33d9;border-radius:99px;padding:4px 14px}
+#accueil .losange{width:.86em;height:.86em;margin:.17em 0 .06em}
+#accueil .geant{margin:clamp(110px,23dvh,215px) 0 auto}
+#gSolde{position:absolute;top:calc(8px + var(--h));right:8px;min-height:44px;border:0;border-radius:99px;padding:0 12px;background:#101a33d9;color:var(--jaune);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+#accueil #chal{position:absolute;top:calc(8px + var(--h));left:58px;right:136px;width:auto;max-width:none;padding:5px 8px;font-size:13px;line-height:1.2}
+@media (max-height:700px){#accueil .geant{margin-top:21dvh}#accueil .small{display:none}}
 #accueil .btn:not(.geant){font-size:17px;padding:9px 12px}
 #accueil #duel .btn{padding:10px 12px}
-#accueil #tutoBtn{font-size:15px;white-space:nowrap}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:320px}
+#accueil .trio .btn{font-size:14.5px;line-height:1.15;padding:8px 3px;min-height:52px}
+#accueil .trio small{font-size:12.5px;white-space:nowrap}
 #reglages{position:absolute;top:calc(8px + var(--h));left:8px;background:#101a33b3;font-size:22px}
 /* Feuilles : tableau des scores, mode validation */
 .feuille{justify-content:flex-start;background:var(--nuit)}
@@ -184,6 +193,93 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 #vSituation{width:100%;height:48px;border-radius:12px;border:2px solid var(--nuit3);background:var(--nuit);color:#fff;font:600 16px Rubik,system-ui,sans-serif;padding:0 8px}
 #vErr{color:#ffb27a;font-weight:600;font-size:15px;min-height:22px}
 #validation .sur{background:var(--rouge);box-shadow:0 5px 0 #7f1d1d}
+/* Garage */
+#garage.on{gap:10px;background:linear-gradient(#1b2f63,#101a33 45%)}
+#garage>*{flex:none;width:100%;max-width:360px}
+#garage>#gObjets{flex:0 1 auto;min-height:0;overflow-y:auto}
+#garage .duo:has(#gAcheter[style*=none]){grid-template-columns:1fr}
+#garage .tete{display:flex;justify-content:space-between;align-items:center}
+#garage h2{font-size:26px}
+#gPieces{font-size:19px;background:var(--nuit);border-radius:99px;padding:6px 14px}
+#gVue svg{display:block;width:100%;max-height:22dvh;background:#4a5160;border-radius:18px}
+#gRayons{display:grid;grid-template-columns:repeat(4,auto);gap:5px}
+#gRayons button,#gObjets button{border:0;border-radius:12px;background:var(--nuit2);color:#fff;font-weight:600}
+#gRayons button{min-height:44px;font-size:14px;padding:4px 5px}
+#gRayons [aria-pressed=true]{background:var(--jaune);color:var(--nuit)}
+#gObjets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#gObjets button{display:grid;justify-items:center;padding:6px 4px 8px;font-size:15px}
+#gObjets [aria-pressed=true]{outline:3px solid var(--jaune);outline-offset:-3px}
+#gObjets svg{width:64px;height:64px}
+#gObjets small{font-size:13px;color:var(--doux)}
+#gMessage{font-size:15px;min-height:22px}
+#garage .btn{padding:12px 4px}
+#gAcheter{font-size:clamp(13px,3.7vw,15px);white-space:nowrap}
+.gain{position:absolute;left:12px;top:12px;z-index:4;font-style:normal;font-weight:800;font-size:19px;background:#101a33d9;color:var(--jaune);border-radius:99px;padding:6px 14px;pointer-events:none}
+.defile{animation:defile .8s infinite}
+@keyframes defile{0%,25%{opacity:.15}40%,100%{opacity:1}}
+
+/* Mini-jeux entre deux niveaux */
+#manche.on{justify-content:safe center;gap:12px;background:linear-gradient(#2a1a63,#101a33 60%)}
+#manche.reussi{background:linear-gradient(#0f6b3c,#101a33 70%)}
+#manche.rate{background:linear-gradient(#6b3f10,#101a33 70%)}
+#mEtapes{list-style:none;margin:0;padding:12px 14px;display:grid;gap:11px;width:100%;max-width:350px;background:#0000003d;border-radius:16px;text-align:left;font-size:16px;line-height:1.35}
+#mEtapes li{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:center}
+#mEtapes i{font-style:normal;font-size:22px;text-align:center}
+#manche:is(.enJeu,.fini) #mEtapes,#manche.enJeu #mEnjeu{display:none}
+#manche>*{flex:none}
+#mTitre{font-size:clamp(24px,7.6vw,34px)}
+#manche:is(.reussi,.rate,.neutre) #mZone{pointer-events:none}
+#manche:is(.reussi,.rate,.neutre) #mZone :is(.btn,.heures,p){display:none}
+#mBut{max-width:340px;color:#fff}
+#manche:not(.fini) #mBut{font-size:19px;font-weight:700;line-height:1.3}
+#mEnjeu{font-weight:800;color:var(--jaune);font-size:16px}
+#mTemps{width:100%;max-width:350px;height:8px;border-radius:9px;background:#0005;overflow:hidden}
+#mTemps i{display:block;height:100%;background:var(--jaune);transform-origin:0 50%}
+#mZone{display:grid;gap:10px;width:100%;max-width:350px;justify-items:center}
+#mZone:empty{display:none}
+#mZone svg{display:block;width:100%;border-radius:16px}
+#mZone p{color:#fff;font-size:15px;min-height:22px}
+.gens{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.gens button{border:0;border-radius:16px;background:var(--nuit3);color:#fff;display:grid;justify-items:center;gap:2px;padding:9px 6px;font-size:14px;font-weight:600}
+#mZone .gens svg{width:58px;border-radius:0}
+.gens small{font-size:13px;white-space:nowrap;color:var(--doux)}
+.gens b{font-size:22px;font-variant-numeric:tabular-nums}
+.gens .ok{background:#15803d}.gens .non{background:#b91c22}
+.heures{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:320px}
+#mZone .heures .btn{font-size:17px;padding:10px 4px}
+.cadre{position:relative;width:100%;overflow:hidden;border-radius:16px;touch-action:none}
+.cadre>i{position:absolute;inset:0;pointer-events:none}
+.cadre>.ivre{background:radial-gradient(ellipse at 45% 60%,#0000 22%,#000d 68%)}
+.notif{position:absolute;left:8px;right:8px;top:8px;border:0;border-radius:14px;padding:10px 14px;background:#fff;color:var(--nuit);text-align:left;font-size:16px;box-shadow:0 6px 18px #0008;transform:translateY(-140%);transition:transform .25s}
+.notif b{display:block}
+.notif.la{transform:none}
+
+/* Défi du jour */
+#jour.on{justify-content:safe center;gap:12px}
+#jour.reussi{background:radial-gradient(circle at 50% 18%,#8a5a00,#2a1a52 48%,#0d1330 85%)}
+#jour.rate{background:radial-gradient(circle at 50% 18%,#5a0f17,#16060b 62%)}
+#jSous{max-width:330px;color:#fff}
+#jMedaille{font-size:26px;font-weight:800;color:var(--jaune);animation:tombe .55s cubic-bezier(.2,1.5,.4,1)}
+#jMedaille:empty{display:none}
+#jSemaine,#jPaliers{list-style:none;margin:0;padding:0;display:grid;gap:6px;width:100%;max-width:350px}
+#jSemaine{grid-template-columns:repeat(7,1fr)}
+#jSemaine li{display:grid;justify-items:center;gap:3px}
+#jSemaine small{color:var(--doux);font-size:13px;font-weight:600}
+#jSemaine b{width:100%;aspect-ratio:1;border-radius:12px;display:grid;place-items:center;background:var(--nuit2);font-size:20px}
+#jSemaine .gagne b{background:#17a34a}
+#jSemaine .rate b{background:#b91c22}
+#jSemaine .joker b{background:#7c3aed}
+#jSemaine .jour b{outline:3px solid var(--jaune);outline-offset:-3px}
+#jSerie{font-weight:800;font-size:19px}
+#jPaliers{grid-template-columns:repeat(3,1fr)}
+#jPaliers li{background:var(--nuit2);border-radius:14px;padding:8px 4px;display:grid;justify-items:center;font-weight:600;font-size:14px}
+#jPaliers b{font-size:30px;line-height:1.2;filter:grayscale(1);opacity:.55}
+#jPaliers small{color:var(--doux);font-size:12.5px;font-weight:400}
+#jPaliers .gagnee{outline:2px solid var(--jaune)}
+#jPaliers .gagnee b{filter:none;opacity:1}
+#jour #jJoker{font-size:14px;color:var(--doux)}
+#jRegle{font-size:15px;max-width:350px}
+#jour .duo:has(#jPartager[style*=none]){grid-template-columns:1fr}
 .carteJour{display:flex;align-items:center;gap:14px;width:100%;max-width:320px;border:2px solid #ff8a3d;border-radius:16px;background:var(--nuit);color:#fff;padding:9px 16px;text-align:left;font-size:18px;min-height:60px}
 .carteJour small{display:block;color:var(--doux);font-size:14px;margin-top:2px}
 .flamme{font-size:26px;display:flex;align-items:center;gap:4px}
@@ -200,8 +296,16 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 #duelX{position:absolute;top:8px;right:8px;width:46px;height:46px;border:0;border-radius:50%;background:var(--nuit3);color:#fff;font-size:18px;font-weight:800}
 #duelCode{font-size:clamp(38px,12.5vw,50px);line-height:1.15;font-weight:800;letter-spacing:4px;padding-left:4px;color:var(--jaune);user-select:text;-webkit-user-select:text}
 #duelInfo{color:#fff;font-size:16px;line-height:1.3;min-height:42px}
+#duel .paire{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:320px}
+#duel .paire .btn{width:100%}
+#qr{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;border-radius:18px;background:var(--nuit)}
+#qr[hidden]{display:none}
+#qr p{color:#fff;font-size:16px;line-height:1.3}
+#qrDessin{width:min(100%,250px)}
+#qrDessin svg{display:block;width:100%;border-radius:12px}
+#qrCode{font-size:34px;line-height:1;letter-spacing:4px;color:var(--jaune)}
 #duelMsg{color:#ffb27a;font-weight:600;font-size:15px;line-height:1.25}
-#duelMsg:empty,#duelCreer,#duel.cherche :is(#duelCopier,#duelPartager),#duel.echec :is(#duelCopier,#duelPartager,#duelCode,#duelLien){display:none}
+#duelMsg:empty,#duelCreer,#duel.cherche :is(#duelCopier,.paire),#duel.echec :is(#duelCopier,.paire,#duelCode,#duelLien){display:none}
 #duel.echec #duelCreer{display:block}
 #record{color:var(--jaune);font-size:13px}
 #record:empty{display:none}

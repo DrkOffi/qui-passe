@@ -7,8 +7,8 @@ const SENS = { S: 0, E: 1, N: 2, W: 3 }; // ordre de passage dans un anneau (ant
 const LOIN = 600, PRES = -200;
 const COUL = { bleue: '#2f7df6', jaune: '#ffcf1f', verte: '#1fb65a', violette: '#a34df0' };
 // demi-longueur, demi-largeur
-const GABARIT = { voiture: [23, 14], bus: [40, 15], velo: [18, 8], tram: [50, 15], pompiers: [33, 15], ambulance: [29, 15], tracteur: [22, 15], pieton: [7, 7] };
-const VITESSE = { velo: 0.3, pieton: 0.12, tram: 0.42, tracteur: 0.3 }; // unités par ms, 0.5 sinon
+const GABARIT = { voiture: [23, 14], bus: [40, 15], velo: [18, 8], trottinette: [18, 8], tram: [50, 15], pompiers: [33, 15], ambulance: [29, 15], tracteur: [22, 15], pieton: [7, 7] };
+const VITESSE = { velo: 0.3, trottinette: 0.3, pieton: 0.12, tram: 0.42, tracteur: 0.3 }; // unités par ms, 0.5 sinon
 const LIGNES = { stop: 'stop', cedez: 'cedez', vert: 'feu', rouge: 'feu', clignotant: 'feu' };
 
 function rot([x, y], a) {
@@ -178,8 +178,30 @@ const ENV = {
   hiver:    { sol: '#e9f1f9', bord: '#c9d8e8', large: 7, route: '#525d6d' },
   grandeville: { sol: '#b4bcc7', bord: '#e3e7ec', large: 18, route: '#434a59' },
   automne:  { sol: '#d3a758', bord: '#a87b4d', large: 6, route: '#565564' },
-  nuit:     { sol: '#1b2745', bord: '#46527a', large: 18, route: '#323a4f' }
+  nuit:     { sol: '#1b2745', bord: '#46527a', large: 18, route: '#323a4f' },
+  // Mondes de plus en plus futuristes, un tous les 20 000 points (23/12/2026). `sombre` : phares allumés.
+  f1:  { nom: 'Éco-ville', sol: '#bfe0b4', bord: '#f1f7ee', large: 18, route: '#4a5563' },
+  f2:  { nom: 'Ville de verre', sol: '#b4cfe3', bord: '#eef6fc', large: 18, route: '#434e62' },
+  f3:  { nom: 'Cité néon', sol: '#140d2e', bord: '#46328a', large: 16, route: '#2f3450', sombre: 1 },
+  f4:  { nom: 'Cité sous dômes', sol: '#e9c98f', bord: '#f7e6c2', large: 12, route: '#4a4e5c' },
+  f5:  { nom: 'Ville sous la mer', sol: '#0c5a80', bord: '#2b8fb0', large: 12, route: '#2c4256', sombre: 1 },
+  f6:  { nom: 'Ville des nuages', sol: '#8fc9f5', bord: '#ffffff', large: 12, route: '#434e6a' },
+  f7:  { nom: 'Base lunaire', sol: '#a8adba', bord: '#d8dce4', large: 10, route: '#414756' },
+  f8:  { nom: 'Colonie sur Mars', sol: '#c9663c', bord: '#eba676', large: 10, route: '#4a4350' },
+  f9:  { nom: 'Station spatiale', sol: '#0a1024', bord: '#8b9ab8', large: 14, route: '#333c52', sombre: 1 },
+  f10: { nom: 'Autre galaxie', sol: '#241050', bord: '#7a4fd0', large: 14, route: '#303a4e', sombre: 1 }
 };
+// Décor du score atteint : rien avant 20 000, puis les dix mondes, puis les cinq derniers dans d'autres couleurs.
+function monde(score) {
+  const n = Math.floor(score / 20000), k = n - 11;
+  return n < 1 ? null : { env: 'f' + (n <= 10 ? n : 6 + k % 5), teinte: n <= 10 ? 0 : 45 * (1 + Math.floor(k / 5) % 7) };
+}
+// Tourne les couleurs d'un dessin sur le cercle chromatique.
+const teinter = (txt, deg) => deg ? txt.replace(/#([\da-f]{6})(?=[\da-f]{0,2}\b)/gi, (_, h) => {
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), d = M - Math.min(r, g, b), l = M - d / 2, s = d && d / (1 - Math.abs(2 * l - 1));
+  const t = (d && (M === r ? (g - b) / d : M === g ? 2 + (b - r) / d : 4 + (r - g) / d)) * 60 + deg + 360;
+  return '#' + [0, 8, 4].map(n => { const k = (n + t / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+}) : txt;
 const rect = (x, y, w, h, c, plus = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${plus}/>`;
 const ligne = (x1, y1, x2, y2, w, tirets = '', plus = '', c = '#fff') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${tirets && `stroke-dasharray="${tirets}"`} ${plus}/>`;
 
@@ -234,7 +256,7 @@ function routes(s, e) {
   if (croix) for (const [a, b] of ['SE', 'EN', 'NW', 'WS']) if (bras.includes(a) && bras.includes(b)) h += tourne(BRAS[a], `<path d="M239 239 H254 A14 14 0 0 0 240 254 H239 Z" fill="${c}"/>`);
   if (s.arret) h += `<path d="M239 92 C258 94 275 104 275 126 V244 C275 260 244 268 239 268 Z" fill="${c}"/>` + trait('M242 146 l28 14 -28 14 28 14 -28 14 28 14 -28 14 28 14', '#facc15', 2.4);
   if (s.map === 'sortie') h += rect(258, 100, 400, 200, '#7d8492', 'rx="8"') + `<path d="M240 172 L260 178 V222 L240 228 Z" fill="#cfc8bb" stroke="#a8a195" stroke-width="1.5"/>` + [116, 146, 176, 224, 254, 284].map(y => ligne(312, y, 420, y, 2.4)).join('');
-  if (rond) h += `<circle cx="200" cy="200" r="86" fill="${c}"/><circle cx="200" cy="200" r="38" fill="${e.bord}" stroke="#fff" stroke-width="3"/><circle cx="200" cy="200" r="31" fill="${s.env === 'nuit' ? '#2c6b50' : '#6fae5c'}"/>` + ilot(s);
+  if (rond) h += `<circle cx="200" cy="200" r="86" fill="${c}"/><circle cx="200" cy="200" r="38" fill="${e.bord}" stroke="#fff" stroke-width="3"/><circle cx="200" cy="200" r="31" fill="${s.env === 'nuit' ? '#2c6b50' : e.nom ? e.bord : '#6fae5c'}"/>` + ilot(s);
   if (s.rails) for (const y of [171, 189, 211, 229]) h += ligne(PRES, y, LOIN, y, 4.5, '', '', '#2b303a') + ligne(PRES, y, LOIN, y, 2, '', '', '#c3cad5');
   if (s.piste) h += tourne(BRAS[s.piste], pisteCyclable());
   // Marquages
@@ -245,7 +267,7 @@ function routes(s, e) {
   if (s.obstacle) h += tourne(BRAS[s.obstacle], travaux());
   return h;
 }
-const ilot = s => ['ville', 'grandeville', 'nuit'].includes(s.env) ? disque(200, 200, 15, '#e2e8f0') + disque(200, 200, 12, '#56c2ee') + disque(200, 200, 4, '#fff')
+const ilot = s => ['ville', 'grandeville', 'nuit'].includes(s.env) || ENV[s.env].nom ? disque(200, 200, 15, '#e2e8f0') + disque(200, 200, 12, '#56c2ee') + disque(200, 200, 4, '#fff')
   : arbre(200, 200, 17, s.env === 'automne' ? ROUX[0] : undefined) + [0, 60, 120, 180, 240, 300].map(a => disque(200 + 24 * Math.cos(a / 57.3), 200 + 24 * Math.sin(a / 57.3), 3, a % 120 ? '#facc15' : '#f472b6')).join('');
 function travaux() {
   const cone = (x, y) => disque(x, y, 5, '#f97316') + disque(x, y, 2.6, '#fff') + disque(x, y, 1.2, '#f97316');
@@ -296,6 +318,77 @@ const IMMEUBLES_NUIT = [['#34406a', '#26304f', '#ffd76a'], ['#3d3a63', '#2c2a4a'
 const ROUX = [['#a8431c', '#d2641f', '#f0923a'], ['#b9771a', '#e0a02a', '#f7cb5c'], ['#8c2f22', '#b8432b', '#dc6d44'], ['#7a6a2a', '#a3903a', '#cdbb5e']];
 const TOITS = [['#d9694c', '#bf5238'], ['#5b7a99', '#48647f'], ['#e2a04a', '#c98534'], ['#8b6fb0', '#735897'], ['#4f9d94', '#3d837b']];
 
+/* Mondes futuristes, vus du dessus */
+const vert = ['#2f9e6e', '#4cc38a', '#8ce3b5'], lisere = (x, y, r, c, w = 2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+const solaire = (x, y, w, h) => rect(x - w / 2 + 3, y - h / 2 + 4, w, h, '#0f172a2e', 'rx="2"') + rect(x - w / 2, y - h / 2, w, h, '#1e4fa3', 'rx="2" stroke="#e8f1fb" stroke-width="1.6"') + trait(`M${x - w / 2 + 3} ${y} H${x + w / 2 - 3} M${x - w / 6} ${y - h / 2 + 2} V${y + h / 2 - 2} M${x + w / 6} ${y - h / 2 + 2} V${y + h / 2 - 2}`, '#7db4f5', 1.3);
+const eolienne = (x, y, r) => ombre(x, y, r * .5) + [20, 140, 260].map(a => `<path d="M${x} ${y} L${x + 3} ${y - r * .4} L${x} ${y - r} L${x - 2} ${y - r * .4} Z" fill="#fff" stroke="#94a3b8" stroke-width=".8" transform="rotate(${a} ${x} ${y})"/>`).join('') + disque(x, y, 3.4, '#64748b');
+const poly = (x, y, r, n, c, plus = '', a0 = 0) => `<polygon points="${Array.from({ length: n }, (_, i) => { const a = a0 + i * 2 * Math.PI / n; return (x + r * Math.cos(a)).toFixed(1) + ',' + (y + r * Math.sin(a)).toFixed(1); }).join(' ')}" fill="${c}" ${plus}/>`;
+const tourVerre = (x, y, r, c, piste) => poly(x + 5, y + 7, r, 6, '#0f172a2e') + poly(x, y, r, 6, c, 'stroke="#fff" stroke-width="2"') + poly(x, y, r * .7, 6, '#ffffff4d') + (piste ? disque(x, y, r * .48, '#334155') + lisere(x, y, r * .36, '#5eead4') + trait(`M${x - 4} ${y - 5} V${y + 5} M${x + 4} ${y - 5} V${y + 5} M${x - 4} ${y} H${x + 4}`, '#fff', 1.8) : trait(`M${x - r * .5} ${y + r * .3} L${x + r * .2} ${y - r * .5} M${x - r * .1} ${y + r * .45} L${x + r * .5} ${y - r * .2}`, '#ffffffb0', 2.4));
+const drone = (x, y, c = '#334155') => trait(`M${x - 7} ${y - 7} L${x + 7} ${y + 7} M${x + 7} ${y - 7} L${x - 7} ${y + 7}`, c, 2.4) + [-7, 7].flatMap(a => [-7, 7].map(b => disque(x + a, y + b, 4.4, '#ffffff8c') + disque(x + a, y + b, 1.3, c))).join('') + disque(x, y, 4, c) + disque(x, y, 1.7, '#5eead4');
+const tourNeon = (x, y, w, h, c, r) => rect(x - w / 2, y - h / 2, w, h, '#1f1548', `rx="4" stroke="${c}" stroke-width="2.6"`) + rect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, c + '26', `rx="2" stroke="${c}" stroke-opacity=".5"`)
+  + (r() < .5 ? [0, 1, 2].map(i => ligne(x - w / 2 + 9, y - h / 4 + i * h / 4, x + w / 2 - 9, y - h / 4 + i * h / 4, 3, r() < .5 ? '6 4' : '3 3', '', c)).join('') : poly(x, y, Math.min(w, h) * .28, 3 + Math.floor(r() * 4), 'none', `stroke="${c}" stroke-width="3" stroke-linejoin="round"`, r()));
+const dome = (x, y, r, sol, dedans = '') => ombre(x, y, r) + disque(x, y, r, '#e2e8f0') + disque(x, y, r - 3, sol) + dedans + disque(x, y, r - 3, '#d6f3ff40') + trait(`M${x - r * .62} ${y - r * .1} A${r * .64} ${r * .64} 0 0 1 ${x + r * .05} ${y - r * .64}`, '#ffffffd9', 3) + trait(`M${x - r + 3} ${y} H${x + r - 3} M${x} ${y - r + 3} V${y + r - 3}`, '#ffffff59', 1.2);
+const serre = (x, y, r, sol = '#6cc06a') => dome(x, y, r, sol, [[-.35, .2], [.3, -.25], [.2, .4]].map(([a, b]) => arbre(x + a * r, y + b * r, r * .24, vert)).join(''));
+const habitat = (x, y, r, c) => dome(x, y, r, '#f1f5f9', rect(x - r * .4, y - r * .4, r * .8, r * .8, c, 'rx="3"') + rect(x - r * .2, y - r * .2, r * .4, r * .4, '#ffe9a8', 'rx="2"'));
+const cratere = (x, y, r, [creux, bord]) => disque(x, y, r, bord) + disque(x + r * .08, y + r * .1, r * .8, creux) + `<path d="M${x - r * .68} ${y + r * .1} A${r * .72} ${r * .72} 0 0 1 ${x + r * .3} ${y - r * .58} A${r * .85} ${r * .85} 0 0 0 ${x - r * .68} ${y + r * .1} Z" fill="#0f172a40"/>`;
+const rover = (x, y, c) => [-9, 0, 9].map(d => rect(x - 11, y + d - 3, 22, 6, '#1f2937', 'rx="2"')).join('') + rect(x - 7, y - 13, 14, 26, c, 'rx="3" stroke="#0f172a66"') + rect(x - 5, y - 1, 10, 11, '#1e4fa3', 'stroke="#7db4f5" stroke-width=".8"') + rect(x - 4, y - 10, 8, 5, '#17233b', 'rx="1.5"');
+const fusee = (x, y) => disque(x, y, 21, '#475569') + lisere(x, y, 17, '#facc15', 1.6) + [0, 120, 240].map(a => `<path d="M${x - 2.5} ${y} V${y - 15} H${x + 2.5} V${y} Z" fill="#ef4444" transform="rotate(${a} ${x} ${y})"/>`).join('') + disque(x, y, 9, '#fff') + disque(x, y, 5.5, '#cbd5e1') + disque(x, y, 2.4, '#ef4444');
+const nuage = (x, y, r) => [[-.55, .1, .42], [.55, .12, .4], [0, -.1, .6], [.1, .25, .45]].map(([a, b, q]) => disque(x + a * r + 2, y + b * r + 4, r * q, '#5b9bd040')).join('') + [[-.55, .1, .42], [.55, .12, .4], [0, -.1, .6], [.1, .25, .45]].map(([a, b, q]) => disque(x + a * r, y + b * r, r * q, '#fff')).join('');
+const ile = (x, y, r, c) => disque(x + 5, y + 8, r, '#2f6fa84d') + disque(x, y, r, '#fff') + disque(x, y, r - 4, '#8fd694') + rect(x - r * .4, y - r * .45, r * .8, r * .8, c, 'rx="4" stroke="#fff" stroke-width="2"') + disque(x, y - r * .05, r * .2, '#e0f2fe') + arbre(x - r * .58, y + r * .42, r * .17, vert) + arbre(x + r * .55, y + r * .5, r * .17, vert);
+const dirigeable = (x, y, c) => `<ellipse cx="${x + 4}" cy="${y + 8}" rx="13" ry="27" fill="#2f6fa840"/>` + poly(x, y + 25, 11, 3, c, '', -Math.PI / 2) + `<ellipse cx="${x}" cy="${y}" rx="13" ry="27" fill="${c}"/><ellipse cx="${x - 3}" cy="${y - 3}" rx="5" ry="20" fill="#ffffff73"/>`;
+const corail = (x, y, c) => [0, 60, 120, 180, 240, 300].map(a => `<g transform="rotate(${a} ${x} ${y})">${trait(`M${x} ${y} V${y - 11} M${x} ${y - 6} l4 -4`, c, 3.2)}</g>`).join('') + disque(x, y, 4, c);
+const poisson = (x, y, c, sens) => `<g transform="translate(${x} ${y}) scale(${sens} 1)"><ellipse rx="8" ry="4.4" fill="${c}"/><polygon points="-6,0 -13,-5 -13,5" fill="${c}"/><circle cx="4.5" cy="-1" r="1.2" fill="#0f172a"/></g>`;
+const moduleSpatial = (x, y, c) => rect(x - 31, y - 9, 18, 18, '#1e4fa3', 'stroke="#7db4f5"') + rect(x + 13, y - 9, 18, 18, '#1e4fa3', 'stroke="#7db4f5"') + trait(`M${x - 13} ${y} H${x + 13} M${x - 22} ${y - 8} V${y + 8} M${x + 22} ${y - 8} V${y + 8}`, '#cbd5e1', 2) + rect(x - 9, y - 21, 18, 42, '#e2e8f0', 'rx="8" stroke="#64748b"') + rect(x - 9, y - 8, 18, 5, c) + disque(x, y + 8, 4, '#38bdf8');
+const anneauSpatial = (x, y, r, c) => trait(`M${x - r + 4} ${y} H${x + r - 4} M${x} ${y - r + 4} V${y + r - 4}`, '#94a3b8', 5) + lisere(x, y, r - 5, '#cbd5e1', 9) + `<circle cx="${x}" cy="${y}" r="${r - 5}" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="5 4"/>` + disque(x, y, r * .3, '#e2e8f0') + disque(x, y, r * .17, c);
+const planete = (x, y, r, [c, d], anneau) => disque(x, y, r, c) + `<path d="M${x - r * .94} ${y - r * .3} Q${x} ${y - r * .05} ${x + r * .94} ${y - r * .3} L${x + r} ${y + r * .05} Q${x} ${y + r * .3} ${x - r} ${y + r * .05} Z" fill="${d}"/>` + `<path d="M${x + r * .5} ${y - r * .87} A${r} ${r} 0 0 1 ${x - r * .5} ${y + r * .87} A${r * 1.25} ${r * 1.25} 0 0 0 ${x + r * .5} ${y - r * .87} Z" fill="#00000038"/>` + (anneau ? `<ellipse cx="${x}" cy="${y}" rx="${r * 1.55}" ry="${r * .42}" fill="none" stroke="#ffe3a3" stroke-width="3.4" transform="rotate(-18 ${x} ${y})"/><path d="M${x - r * .98} ${y - r * .16} A${r} ${r} 0 0 1 ${x + r * .98} ${y - r * .16} L${x + r * .85} ${y - r * .3} H${x - r * .85} Z" fill="${c}"/>` : '');
+const cristal = (x, y, r, c) => [-38, 30, 0].map((a, i) => `<g transform="rotate(${a} ${x} ${y + r * .6})"><polygon points="${x - r * .24},${y + r * .6} ${x - r * .24},${y - r * (i === 2 ? .6 : .2)} ${x},${y - r * (i === 2 ? 1 : .55)} ${x + r * .24},${y - r * (i === 2 ? .6 : .2)} ${x + r * .24},${y + r * .6}" fill="${c}" stroke="#ffffff99" stroke-width="1"/><polygon points="${x - r * .24},${y + r * .6} ${x - r * .24},${y - r * (i === 2 ? .6 : .2)} ${x},${y - r * (i === 2 ? 1 : .55)} ${x},${y + r * .6}" fill="#ffffff59"/></g>`).join('');
+function futur(n, r, un, seme) {
+  let f = ''; const X = () => Math.round(-60 + r() * 520), Y = () => Math.round(-190 + r() * 780);
+  const etoiles = (nb, l) => { for (let i = 0; i < nb; i++) f += disque(X(), Y(), un([.8, 1.1, 1.7]), un(l)); };
+  const taches = (nb, c, a, b) => { for (let i = 0; i < nb; i++) f += `<ellipse cx="${X()}" cy="${Y()}" rx="${a + Math.round(r() * a)}" ry="${b + Math.round(r() * b)}" fill="${un(c)}"/>`; };
+  if (n === 1) {
+    taches(16, ['#a9d49c', '#cdeac2'], 40, 26);
+    seme(24, 32, 42, (x, y) => immeuble(x, y, 60, 48, 32, un([['#eef7f0', '#7fae9b', '#d9f6ea'], ['#e4f1f7', '#6d9db3', '#d6f3ff']]), r, ['#5db56a', '#2f8a4c', '#f1f7ee']), 4);
+    seme(22, 24, 15, (x, y) => solaire(x, y, 44, 26), 4); seme(16, 24, 24, (x, y) => eolienne(x, y, 23)); seme(12, 24, 24, (x, y) => serre(x, y, 22)); seme(150, 10, 10, (x, y) => arbre(x, y, 10, vert));
+  } else if (n === 2) {
+    for (let k = -200; k < 600; k += 50) f += ligne(k, PRES, k, LOIN, 1.4, '', '', '#cfe2f0') + ligne(PRES, k, LOIN, k, 1.4, '', '', '#cfe2f0');
+    seme(50, 34, 34, (x, y) => tourVerre(x, y, 31, un(['#4aa3df', '#5bc0c9', '#7d8fe0', '#3f86c4']), r() < .4), 4); seme(70, 23, 24, (x, y) => tourVerre(x, y, 20, un(['#7cc4ea', '#86d6d2', '#a5b1ee'])), 4);
+    seme(26, 13, 13, (x, y) => drone(x, y)); seme(90, 9, 9, (x, y) => arbre(x, y, 9, vert));
+  } else if (n === 3) {
+    for (let k = -200; k < 600; k += 25) f += ligne(k, PRES, k, LOIN, 1, '', '', '#2c1f5c') + ligne(PRES, k, LOIN, k, 1, '', '', '#2c1f5c');
+    const neon = ['#ff2e97', '#19e3ff', '#a855ff', '#ffe14d', '#3bffa0'];
+    seme(60, 32, 36, (x, y) => tourNeon(x, y, 58, 66, un(neon), r), 4); seme(90, 21, 22, (x, y) => tourNeon(x, y, 36, 38, un(neon), r), 4); seme(40, 13, 13, (x, y) => drone(x, y, un(neon)));
+  } else if (n === 4) {
+    for (let i = 0; i < 18; i++) f += trait(`M${PRES} ${-190 + i * 46} q60 -16 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t120 0`, i % 2 ? '#dcb878' : '#f3d9a6', 4);
+    seme(26, 38, 38, (x, y) => r() < .5 ? serre(x, y, 35) : habitat(x, y, 35, un(['#f59e0b', '#38bdf8', '#fb7185']))); seme(40, 25, 25, (x, y) => r() < .6 ? serre(x, y, 22) : habitat(x, y, 22, '#14b8a6'));
+    seme(24, 24, 15, (x, y) => solaire(x, y, 44, 26)); seme(50, 12, 12, (x, y) => rocher(x, y, 10)); seme(14, 13, 13, (x, y) => drone(x, y));
+  } else if (n === 5) {
+    taches(18, ['#0f6a93', '#0a4c6e'], 46, 26);
+    seme(26, 38, 38, (x, y) => habitat(x, y, 35, un(['#22d3ee', '#f472b6', '#facc15']))); seme(30, 25, 25, (x, y) => serre(x, y, 22, '#2aa198'));
+    seme(70, 14, 14, (x, y) => corail(x, y, un(['#fb7185', '#fbbf24', '#c084fc', '#34d399']))); seme(50, 15, 8, (x, y) => poisson(x, y, un(['#ffb020', '#ff7a90', '#8be9ff']), r() < .5 ? 1 : -1)); seme(60, 7, 7, (x, y) => lisere(x, y, un([3, 5]), '#bdeeffb0', 1.4));
+  } else if (n === 6) {
+    taches(14, ['#a9d8fa', '#7bbcee'], 60, 30);
+    seme(36, 37, 40, (x, y) => ile(x, y, 34, un(['#60a5fa', '#a78bfa', '#f9a8d4', '#fcd34d']))); seme(12, 16, 36, (x, y) => dirigeable(x, y, un(['#f97316', '#e11d74', '#7c3aed'])));
+    seme(60, 30, 24, (x, y) => nuage(x, y, 28)); seme(60, 17, 14, (x, y) => nuage(x, y, 15)); seme(20, 13, 13, (x, y) => drone(x, y));
+  } else if (n === 7) {
+    const c = ['#8b91a0', '#c4c9d4']; taches(14, ['#9da3b1', '#b5bac6'], 46, 24);
+    seme(18, 34, 34, (x, y) => cratere(x, y, 32, c)); seme(20, 32, 32, (x, y) => habitat(x, y, 29, un(['#f97316', '#38bdf8']))); seme(10, 24, 24, (x, y) => fusee(x, y)); seme(18, 24, 15, (x, y) => solaire(x, y, 44, 26));
+    seme(16, 14, 16, (x, y) => rover(x, y, '#f1f5f9')); seme(90, 11, 11, (x, y) => cratere(x, y, un([5, 7, 10]), c));
+  } else if (n === 8) {
+    const c = ['#a34e2b', '#dd8455']; taches(20, ['#bb5a33', '#d67a4c'], 52, 22);
+    seme(22, 36, 36, (x, y) => serre(x, y, 33)); seme(14, 30, 30, (x, y) => habitat(x, y, 27, '#7c3aed')); seme(12, 30, 30, (x, y) => cratere(x, y, 28, c)); seme(12, 24, 24, (x, y) => fusee(x, y)); seme(18, 14, 16, (x, y) => rover(x, y, '#fde68a'));
+    seme(20, 24, 15, (x, y) => solaire(x, y, 44, 26)); seme(80, 10, 10, (x, y) => cratere(x, y, un([5, 7, 9]), c));
+  } else if (n === 9) {
+    etoiles(230, ['#fff', '#bcd3ff', '#ffe9b0']); f += planete(400, 520, 150, ['#2d7fd0', '#3fa66b']);
+    seme(12, 42, 42, (x, y) => anneauSpatial(x, y, 40, un(['#22d3ee', '#facc15', '#f472b6']))); seme(40, 33, 23, (x, y) => moduleSpatial(x, y, un(['#ef4444', '#f59e0b', '#22c55e']))); seme(16, 21, 21, (x, y) => fusee(x, y)); seme(20, 13, 13, (x, y) => drone(x, y, '#94a3b8'));
+  } else {
+    taches(16, ['#5b21b680', '#be185d59', '#1d4ed866'], 60, 40); etoiles(260, ['#fff', '#ffd6f5', '#a5f3fc']);
+    const p = [['#f59e0b', '#fcd34d'], ['#06b6d4', '#67e8f9'], ['#ec4899', '#f9a8d4'], ['#84cc16', '#d9f99d'], ['#ef4444', '#fca5a5']];
+    seme(10, 45, 32, (x, y) => planete(x, y, 28, un(p), true)); seme(18, 24, 24, (x, y) => planete(x, y, 22, un(p))); seme(60, 18, 22, (x, y) => cristal(x, y, 20, un(['#22d3ee', '#e879f9', '#a3e635']))); seme(14, 33, 23, (x, y) => moduleSpatial(x, y, '#e879f9')); seme(60, 9, 9, (x, y) => planete(x, y, un([4, 6, 8]), un(p)));
+  }
+  return f;
+}
+
 // Zones interdites au décor : routes, panneaux, piétons, parking... [x0, y0, x1, y1]
 function zonesPrises(s, g) {
   const z = [], m = g + 3, autour = ([x, y], r) => z.push([x - r, y - r, x + r, y + r]);
@@ -328,7 +421,8 @@ function decor(s, e) {
       z.push([x - w, y - h, x + w, y + h]); dessus += dessine(x, y);
     }
   };
-  if (s.env === 'ville') {
+  if (e.nom) { fond = teinter(futur(+s.env.slice(1), r, un, seme), s.teinte); dessus = teinter(dessus, s.teinte); }
+  else if (s.env === 'ville') {
     fond += [[-70, -80], [70, -40], [330, 40], [330, 330], [70, 350], [70, 480], [330, 480], [330, -90]].map(([x, y]) => rect(x - 62, y - 55, 124, 110, '#a9cf8a', 'rx="12"')).join('');
     seme(120, 28, 24, (x, y) => maison(x, y, 52, 42, un(TOITS)), 6);
     seme(80, 19, 24, (x, y) => maison(x, y, 34, 42, un(TOITS)), 6);
@@ -391,7 +485,7 @@ function decor(s, e) {
     seme(40, 8, 8, (x, y) => sapin(x, y, 8, true));
   }
   if (s.map === 'etroit') {
-    const [eau, clair, rive] = s.env === 'hiver' ? ['#a9d5ea', '#e3f4fb', '#fff'] : ['#4fb3e0', '#9bdcf5', '#d9c48d'];
+    const [eau, clair, rive] = s.env === 'hiver' ? ['#a9d5ea', '#e3f4fb', '#fff'] : e.nom ? ['#19c5d9', '#a5f3fc', e.bord] : ['#4fb3e0', '#9bdcf5', '#d9c48d'];
     fond += `<path d="M${PRES} 174 Q-50 164 50 174 T250 172 T450 174 T650 172 V228 Q500 236 400 226 T200 228 T0 226 T${PRES} 228 Z" fill="${eau}" stroke="${rive}" stroke-width="6"/>` + [40, 95, 285, 340].map((x, i) => trait(`M${x} ${190 + i % 2 * 18} q8 -6 16 0 t16 0`, clair, 3)).join('');
   }
   if (s.map === 'sortie') {
@@ -414,7 +508,11 @@ function carrosserie(c, L, l) {
 const caisse = (L, l, c, plus) => rect(-l + 3, -L + 4, 2 * l, 2 * L, '#0f172a40', 'rx="5"') + rect(-l, -L, 2 * l, 2 * L, c, 'rx="5" stroke="#0f172a99" stroke-width="1.4"') + rect(-l + 2.5, -L + 3, 2 * l - 5, 8, '#17233b', 'rx="2.5"') + plus;
 const gyro = y => `<g class="gyro">${rect(-11, y, 10, 6, '#3b82f6', 'rx="2"')}${rect(1, y, 10, 6, '#3b82f6', 'rx="2"')}</g>`;
 const ecrit = (y, taille, c, t) => `<text y="${y}" font-size="${taille}" font-weight="800" fill="${c}" text-anchor="middle">${t}</text>`;
+// Trottinette électrique vue du dessus : planche, guidon, casque et gilet jaune.
+const trottinette = c => rect(-1.9, -20, 3.8, 9, NOIR, 'rx="1.9"') + rect(-1.9, 13, 3.8, 7, NOIR, 'rx="1.9"') + rect(-4.2, -12, 8.4, 28, c, 'rx="4" stroke="#0f172a99" stroke-width="1.3"') + trait('M-9 -11.5 H9', '#cbd5e1', 2.6)
+  + trait('M-5.5 1 L-7.5 -10.5 M5.5 1 L7.5 -10.5', '#f2c49b', 2.8) + '<ellipse cy="2.5" rx="7.6" ry="5.4" fill="#d8f23c" stroke="#0f172a" stroke-width="1.2"/>' + trait('M-6.4 5 H6.4', '#fff', 1.4) + '<circle r="4.9" fill="#111827" stroke="#fff" stroke-width="1.2"/>';
 const CORPS = {
+  trottinette: () => trottinette('#14b8c4'),
   voiture: v => carrosserie(COUL[v.nom] || '#94a3b8', 23, 14),
   bus: () => caisse(40, 15, '#0ea5a4', ecrit(-19, 9.5, '#fff', 'BUS') + rect(-9, -12, 18, 12, '#ffffff55', 'rx="2"') + rect(-9, 14, 18, 14, '#ffffff55', 'rx="2"')),
   tram: () => caisse(50, 15, '#e5e7eb', rect(-15, -34, 30, 5, '#e11d74') + rect(-15, 36, 30, 5, '#e11d74') + rect(-15, -1.5, 30, 3, '#64748b') + trait('M-7 14 L0 20 L7 14 M0 20 V28', '#475569', 2) + ecrit(-15, 9.5, '#17233b', 'TRAM')),
@@ -423,6 +521,48 @@ const CORPS = {
   tracteur: () => [-15, 9].map(x => rect(x, 0, 6, 21, '#1f2937', 'rx="2"') + rect(x < 0 ? -12 : 7, -20, 5, 11, '#1f2937', 'rx="2"')).join('') + rect(-6, -22, 12, 26, '#d9480f', 'rx="3" stroke="#0f172a99"') + rect(-9, 0, 18, 18, '#f97316', 'rx="3" stroke="#0f172a99"') + rect(-6, 3, 12, 11, '#17233b', 'rx="2"') + rect(3, -15, 3, 6, '#374151'),
   velo: () => '<g transform="scale(1.25)">' + rect(-1.6, -15, 3.2, 12, NOIR, 'rx="1.6"') + rect(-1.6, 4, 3.2, 12, NOIR, 'rx="1.6"') + trait('M0 -8 V8', '#f43f5e', 2.6) + trait('M-7 -7 H7', NOIR, 2.2) + trait('M-5 1 L-6 -6 M5 1 L6 -6', '#f2c49b', 2.6) + `<ellipse cy="3" rx="6.8" ry="5" fill="#f97316" stroke="#0f172a"/><circle r="4.8" fill="#fff" stroke="#0f172a"/>` + trait('M0 -3.5 V3.5 M-2.4 -2.6 V2.6 M2.4 -2.6 V2.6', '#64748b', 1) + '</g>'
 };
+// Tenue du garage : toutes les formes tiennent dans le gabarit de la voiture (23 x 14), pour ne rien changer aux trajets.
+const vitre = (x, y, l, h, r = 2.5) => rect(x, y, l, h, '#17233b', `rx="${r}"`);
+const feux = (l, L) => [-l + 1.5, l - 7].map(x => rect(x, -L + 1, 5.5, 3.2, '#fffbe0', 'rx="1.5"') + rect(x, L - 3.4, 5.5, 2.4, '#ff5a4d', 'rx="1"')).join('');
+const boite = (l, L, c, r = 4) => rect(-l + 2, -L + 3, 2 * l, 2 * L, '#0f172a40', `rx="${r}"`) + rect(-l, -L, 2 * l, 2 * L, c, `rx="${r}" stroke="#0f172a99" stroke-width="1.4"`);
+const deuxRoues = (c, large) => rect(-2.6, -21, 5.2, 13, NOIR, 'rx="2.6"') + rect(-2.6, 9, 5.2, 13, NOIR, 'rx="2.6"')
+  + `<path d="M${-large} -9 Q0 -17 ${large} -9 L${large - 1.5} 6 Q${large - 1} 15 0 17 Q${-large + 1} 15 ${-large + 1.5} 6 Z" fill="${c}" stroke="#0f172a99" stroke-width="1.4"/>` + trait('M-10 -11 H10', '#cbd5e1', 2.6) + trait('M-5.5 5 L-8 -9 M5.5 5 L8 -9', '#334155', 3.2);
+const FORMES = {
+  trottinette,
+  citadine: c => carrosserie(c, 23, 14),
+  sport: c => [-17, 9].map(y => rect(-15, y, 30, 9, '#1f2937', 'rx="2"')).join('') + `<path d="M-9 -23 Q0 -26 9 -23 L13 -12 L11.5 0 L14 11 L13 21 H-13 L-14 11 L-11.5 0 L-13 -12 Z" fill="${c}" stroke="#0f172a99" stroke-width="1.4"/><path d="M-9 -6 Q0 -11 9 -6 L7.5 1 H-7.5 Z" fill="#17233b"/>` + rect(-14, 18, 28, 4, '#111827', 'rx="1.5"') + trait('M-9 -20 L-5 -21 M9 -20 L5 -21', '#fffbe0', 2.4),
+  cabriolet: c => carrosserie(c, 23, 14) + rect(-10, -2, 20, 17, '#7c4a2d', 'rx="4"') + [-8.5, 1.5].map(x => rect(x, 6, 7, 7, '#f0d9bd', 'rx="2"')).join('') + '<circle cx="-5" cy="1" r="3" fill="none" stroke="#111827" stroke-width="1.5"/>',
+  pickup: c => [-17, 9].map(y => rect(-15.5, y, 31, 9, '#1f2937', 'rx="2"')).join('') + boite(14, 23, c) + vitre(-11, -11, 22, 6) + rect(-11, 3, 22, 17, '#334155', 'rx="2"') + trait('M-7 6 V17 M0 6 V17 M7 6 V17', '#64748b', 1.4) + feux(14, 23),
+  van: c => boite(14, 23, c, 6) + vitre(-11, -19, 22, 7) + rect(-11, -8, 22, 27, '#ffffff38', 'rx="3"') + vitre(-14, -6, 2.4, 20, 1) + vitre(11.6, -6, 2.4, 20, 1) + feux(14, 23),
+  camion: c => rect(-14, -11, 28, 34, '#e2e8f0', 'rx="2" stroke="#0f172a99" stroke-width="1.4"') + trait('M-14 -3 H14 M-14 15 H14', '#94a3b8', 1.2) + boite(13, 7, c).replace(/<rect/g, '<rect transform="translate(0 -16)"') + vitre(-10, -20, 20, 5) + [-11.5, 6].map(x => rect(x, -23, 5.5, 2.6, '#fffbe0', 'rx="1.2"') + rect(x, 20.4, 5.5, 2.4, '#ff5a4d', 'rx="1"')).join(''),
+  bus: c => boite(14, 23, c, 4) + vitre(-12, -21, 24, 6) + vitre(-14, -12, 2.6, 30, 1) + vitre(11.4, -12, 2.6, 30, 1) + rect(-8, -12, 16, 6, '#ffffff66', 'rx="1.5"') + rect(-8, 13, 16, 6, '#ffffff66', 'rx="1.5"') + feux(14, 23),
+  moto: c => deuxRoues(c, 6) + '<circle cy="3" r="6" fill="#fff" stroke="#0f172a" stroke-width="1.4"/>' + `<path d="M-4 0 Q0 -4 4 0 Z" fill="#17233b"/>`,
+  scooter: c => rect(-2.4, -20, 4.8, 9, NOIR, 'rx="2.4"') + rect(-2.4, 11, 4.8, 9, NOIR, 'rx="2.4"') + `<path d="M-8 -12 Q0 -19 8 -12 L6 -6 H-6 Z" fill="${c}" stroke="#0f172a99" stroke-width="1.3"/>` + rect(-6.5, 0, 13, 16, c, 'rx="5" stroke="#0f172a99" stroke-width="1.3"') + rect(-5, -6, 10, 7, '#475569', 'rx="1.5"') + trait('M-10 -12 H10', '#cbd5e1', 2.4) + '<circle cy="4" r="5.6" fill="#ffd9a0" stroke="#0f172a" stroke-width="1.3"/><path d="M-5.6 4 A5.6 5.6 0 0 1 5.6 4 Z" fill="#111827"/>'
+};
+const BANDES = '<path d="M-5.5 -22 V22 M5.5 -22 V22" stroke="#fff" stroke-width="2.6" opacity=".9"/>';
+const TAGS = { // dessinés dans un carré de 12, posé sur le capot
+  aucun: '', etoile: '<path d="M0 -6 L1.8 -2 L6 -1.6 L2.8 1.2 L3.8 5.4 L0 3.2 L-3.8 5.4 L-2.8 1.2 L-6 -1.6 L-1.8 -2 Z" fill="#ffe14d" stroke="#0f172a" stroke-width=".8"/>',
+  coeur: '<path d="M0 5.4 C-8 -.5 -5.2 -6 -2 -5 Q-.5 -4.6 0 -3 Q.5 -4.6 2 -5 C5.2 -6 8 -.5 0 5.4 Z" fill="#ff3b6b" stroke="#fff" stroke-width="1.1"/>',
+  eclair: '<path d="M1.5 -6.5 L-4.5 1 H-.6 L-2 6.5 L4.5 -1.5 H.6 Z" fill="#ffe14d" stroke="#0f172a" stroke-width=".9"/>',
+  damier: `<g stroke="#0f172a" stroke-width=".5">${[0, 1, 2, 3].flatMap(i => [0, 1, 2].map(j => rect(-7 + i * 3.5, -5 + j * 3.4, 3.5, 3.4, (i + j) % 2 ? '#fff' : '#111827'))).join('')}</g>`,
+  flammes: '<path d="M-8 -6 H8 V-1 L6 5 L4 0 L1.8 7 L0 1 L-2 7 L-4 0 L-6 5 L-8 -1 Z" fill="#ff7a18"/><path d="M-6 -6 H6 L4 -1 L2 3 L0 -2 L-2 3 L-4 -1 Z" fill="#ffe14d"/>',
+  graffiti: '<text y="4.4" font-size="11.5" font-weight="800" font-style="italic" text-anchor="middle" fill="#7cff6b" stroke="#0f172a" stroke-width="2.4" paint-order="stroke" transform="rotate(-10)">GO!</text>'
+};
+const CLIGNOS = {
+  rond: () => disque(0, 0, 3.4, '#ff9d00'), double: () => disque(0, -2.4, 2.6, '#ff9d00') + disque(0, 3, 2.6, '#ff9d00'),
+  fleche: c => `<path d="M${-3.5 * c} -4.6 L${4.6 * c} 0 L${-3.5 * c} 4.6 Z" fill="#ff9d00" stroke="#0f172a" stroke-width=".8"/>`,
+  etoile: () => '<path d="M0 -5 L1.5 -1.6 L5 -1.3 L2.3 1 L3.2 4.5 L0 2.6 L-3.2 4.5 L-2.3 1 L-5 -1.3 L-1.5 -1.6 Z" fill="#ff9d00" stroke="#0f172a" stroke-width=".7"/>',
+  defilant: () => [0, 1, 2].map(i => `<rect class="defile" style="animation-delay:${i * .12}s" x="-2" y="${-6 + i * 4.2}" width="4" height="3.4" rx="1" fill="#ff9d00"/>`).join('')
+};
+const lumieres = (forme, cote, L, l) => [-L + 3, L - 3].map(y => `<g transform="translate(${cote * (l - 1)} ${y})">${CLIGNOS[forme](cote)}</g>`).join('');
+const FIN = { moto: 7, scooter: 8, trottinette: 7 }; // demi-largeur des deux-roues
+function habit(t) {
+  const fin = t.forme in FIN;
+  return FORMES[t.forme](t.couleur) + (t.tag === 'bandes' ? fin ? BANDES.replace(/5\.5/g, '2.5').replace(/22/g, '12') : BANDES : TAGS[t.tag] && `<g transform="translate(0 ${fin ? 13 : t.forme === 'camion' ? 17 : -16}) scale(${fin ? .8 : 1})">${TAGS[t.tag]}</g>`);
+}
+// Véhicule du garage, seul ; `cote` : côté du clignotant allumé (-1, 1), 0 sinon.
+const tenue = (t, cote = 0) => habit(t) + (cote ? `<g class="cligno">${lumieres(t.cligno, cote, t.forme in FIN ? 19 : 23, FIN[t.forme] || 14)}</g>` : '');
+
 // Personnages vus de face : adulte, enfant avec cartable, mamie avec sa canne. Les pieds sont au point (0, 0).
 const LOOKS = [
   { peau: '#f2c49b', poil: '#3b2417', haut: '#ea580c', bas: '#1e3a8a', ech: 1.2 },
@@ -447,25 +587,26 @@ function vehicule(s, v) {
   }
   const [L, l] = GABARIT[v.type], virage = v.from in SENS && v.to in SENS && s.map !== 'rondpoint' ? (SENS[v.to] - SENS[v.from] + 4) % 4 : 2;
   const cote = v.from === 'arret' || v.from === 'bretelle' || virage === 3 ? -1 : virage === 1 ? 1 : 0;
-  const clignotant = cote ? `<g class="cligno">${[-L + 3, L - 3].map(y => disque(cote * (l - 1), y, 3.4, '#ff9d00')).join('')}</g>` : '';
-  const fleche = v.type === 'voiture' ? `<g transform="translate(0 5)">${trait(FLECHE[virage], '#0f172a66', 5.4)}${trait(FLECHE[virage], '#fff', 3)}</g>` : '';
-  const zone = v.type === 'velo' ? [-13, -26, 44, 52] : [-23, -L - 4, 46, 2 * L + 8];
+  const clignotant = cote && v.tenue ? '' : cote ? `<g class="cligno">${[-L + 3, L - 3].map(y => disque(cote * (l - 1), y, 3.4, '#ff9d00')).join('')}</g>` : '';
+  const fleche = v.type === 'voiture' && !(v.tenue?.forme in FIN) ? `<g transform="translate(0 5)">${trait(FLECHE[virage], '#0f172a66', 5.4)}${trait(FLECHE[virage], '#fff', 3)}</g>` : '';
+  const zone = v.type === 'velo' ? [-13, -26, 44, 52] : v.type === 'trottinette' ? [-24, -26, 48, 52] : [-23, -L - 4, 46, 2 * L + 8];
   // Les faisceaux commencent après la ligne d'arrêt (9 devant le véhicule), pour ne pas la ternir.
-  const phares = s.env === 'nuit' ? `<path d="M${7 - l} ${-L - 12} L${-l - 7} ${-L - 48} H${l + 7} L${l - 7} ${-L - 12} Z" fill="url(#phare)" pointer-events="none"/>` : '';
-  return `<g class="veh" data-id="${v.id}">${rect(...zone, 'transparent')}${phares}${CORPS[v.type](v)}${fleche}${clignotant}${coche(0, -L + 2)}</g>`;
+  const phares = s.env === 'nuit' || ENV[s.env].sombre ? `<path d="M${7 - l} ${-L - 12} L${-l - 7} ${-L - 48} H${l + 7} L${l - 7} ${-L - 12} Z" fill="url(#phare)" pointer-events="none"/>` : '';
+  return `<g class="veh" data-id="${v.id}">${rect(...zone, 'transparent')}${phares}${v.tenue ? tenue(v.tenue, cote) : CORPS[v.type](v)}${fleche}${clignotant}${coche(0, -L + 2)}</g>`;
 }
 
 const tf = p => `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) rotate(${p[2].toFixed(1)}deg)`;
 
 // Dessine la situation et rend les éléments des véhicules, par identifiant.
 function dessiner(svg, s) {
-  const e = ENV[s.env], d = decor(s, e);
-  svg.innerHTML = rect(PRES, PRES, 800, 800, e.sol) + d.fond + routes(s, e) + d.dessus + panneaux(s) + (s.env === 'nuit' ? PHARE : '') + `<g id="layer">${s.v.map(v => vehicule(s, v)).join('')}</g>`;
+  let e = ENV[s.env]; if (s.teinte) e = { ...e, sol: teinter(e.sol, s.teinte), bord: teinter(e.bord, s.teinte) };
+  const d = decor(s, e);
+  svg.innerHTML = rect(PRES, PRES, 800, 800, e.sol) + d.fond + routes(s, e) + d.dessus + panneaux(s) + (s.env === 'nuit' || e.sombre ? PHARE : '') + `<g id="layer">${s.v.map(v => vehicule(s, v)).join('')}</g>`;
   const els = {};
   for (const v of s.v) { els[v.id] = svg.querySelector(`#layer [data-id="${v.id}"]`); els[v.id].style.transform = tf(chemin(s, v)[0]); }
   return els;
 }
 
-root.Dessin = { dessiner, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
+root.Dessin = { dessiner, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
 if (typeof module !== 'undefined') module.exports = root.Dessin;
 })(typeof window !== 'undefined' ? window : globalThis);

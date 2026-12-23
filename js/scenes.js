@@ -146,6 +146,10 @@ const SC = [
     v: [auto('A', 'bleue', 'S', 'E'), v('B', 'vélo', 'velo', 'S', 'N', { piste: true })], order: ['B', 'A'], src: 'R415-3',
     bref: 'On coupe la piste : le vélo d’abord.',
     expl: 'La bleue tourne à droite et coupe la piste cyclable : elle laisse d’abord passer le vélo qui va tout droit.' },
+  { id: 'trottinette-1', lvl: 5, tag: 'Trottinette et priorité à droite', map: 'croix', env: 'ville', signs: {},
+    v: [auto('A', 'bleue', 'S', 'N'), v('B', 'trottinette', 'trottinette', 'E', 'W')], order: ['B', 'A'], src: 'R415-5 et R412-43-1',
+    bref: 'Même une trottinette a la priorité.',
+    expl: 'Aucun panneau : priorité à droite pour tous. La trottinette électrique arrive à droite de la bleue : elle passe d’abord.' },
   { id: 'bus-1', lvl: 5, tag: 'Bus qui quitte son arrêt', map: 'route', env: 'grandeville', arret: 'S', signs: {},
     v: [auto('A', 'jaune', 'S', 'N'), v('B', 'bus', 'bus', 'arret', 'N')], order: ['B', 'A'], src: 'R412-11',
     bref: 'En ville, on laisse partir le bus.',
@@ -177,6 +181,50 @@ const SC = [
     bref: 'On s’insère : on cède.',
     expl: 'La jaune s’insère depuis la voie d’accélération : elle cède le passage à la bleue, déjà sur l’autoroute.' }
 ];
-root.SC = SC;
-if (typeof module !== 'undefined') module.exports = { SC };
+
+/* ---- Niveau 7 : défi du jour seulement. Trois ou quatre à classer, plusieurs règles à la fois. ---- */
+const EXPERT = [
+  { id: 'x-stop', lvl: 7, tag: 'Deux STOP, deux virages à gauche', map: 'croix', env: 'campagne', signs: stopEW,
+    v: [auto('A', 'bleue', 'S', 'W'), auto('B', 'jaune', 'N', 'S'), auto('C', 'verte', 'E', 'W'), auto('D', 'violette', 'W', 'N')], order: ['B', 'A', 'C', 'D'], src: 'R415-4 et R415-6',
+    bref: 'Prioritaires d’abord, à gauche en dernier.',
+    expl: 'La jaune et la bleue sont prioritaires ; la bleue tourne à gauche, elle cède à la jaune. Ensuite les deux STOP : la violette tourne à gauche, elle cède à la verte.' },
+  { id: 'x-samu', lvl: 7, tag: 'SAMU + cédez-le-passage', map: 'croix', env: 'ville', signs: cedezEW,
+    v: [auto('A', 'bleue', 'S', 'W'), auto('B', 'jaune', 'N', 'S'), auto('C', 'verte', 'W', 'E'), v('D', 'SAMU', 'ambulance', 'E', 'W', { sirene: true })], order: ['D', 'B', 'A', 'C'], src: 'R415-12, R415-4 et R415-7',
+    bref: 'SAMU, puis en face, à gauche, le cédez.',
+    expl: 'Le SAMU avec gyrophare et sirène passe avant tout le monde. Puis la jaune, puis la bleue qui tourne à gauche. La verte a un cédez-le-passage : elle passe en dernier.' },
+  { id: 'x-feux', lvl: 7, tag: 'Feux + deux virages à gauche', map: 'croix', env: 'grandeville', signs: feuxEW,
+    v: [auto('A', 'bleue', 'S', 'N'), auto('B', 'violette', 'N', 'E'), auto('C', 'jaune', 'W', 'E'), auto('D', 'verte', 'E', 'S')], order: ['C', 'D', 'A', 'B'], src: 'R412-30 et R415-4',
+    bref: 'Le vert d’abord, à gauche en dernier.',
+    expl: 'La jaune et la verte ont le feu vert ; la verte tourne à gauche, elle cède à la jaune. Puis l’autre feu passe au vert : la violette tourne à gauche, elle cède à la bleue.' },
+  { id: 'x-droite', lvl: 7, tag: 'Priorité à droite, vélo et bus', map: 'croix', env: 'automne', signs: {},
+    v: [v('A', 'vélo', 'velo', 'E', 'W'), v('B', 'bus', 'bus', 'S', 'N'), auto('C', 'verte', 'W', 'N')], order: ['A', 'B', 'C'], src: 'R415-5',
+    bref: 'Même un vélo a la priorité à droite.',
+    expl: 'Aucun panneau : priorité à droite pour tous. Le vélo n’a personne à sa droite. Le bus a le vélo à sa droite, la verte a le bus à sa droite.' },
+  { id: 'x-pompiers', lvl: 7, tag: 'Pompiers + feu clignotant', map: 'croix', env: 'nuit', signs: { N: 'clignotant', S: 'clignotant', E: 'clignotant', W: 'clignotant' },
+    v: [v('A', 'pompiers', 'pompiers', 'S', 'N', { sirene: true }), auto('B', 'jaune', 'W', 'E'), auto('C', 'bleue', 'N', 'S'), auto('D', 'verte', 'E', 'W')], order: ['A', 'B', 'C', 'D'], src: 'R415-12, R412-32 et R415-5',
+    bref: 'Pompiers, puis priorité à droite.',
+    expl: 'Les pompiers passent d’abord. Orange clignotant sans panneau : priorité à droite. La jaune n’a plus personne à sa droite, puis la bleue, puis la verte.' },
+  { id: 'x-tram', lvl: 7, tag: 'Tramway + priorité à droite', map: 'croix', env: 'grandeville', rails: 'EW', signs: {},
+    v: [auto('A', 'bleue', 'S', 'W'), v('B', 'tram', 'tram', 'W', 'E'), auto('C', 'jaune', 'N', 'S'), auto('D', 'verte', 'E', 'W')], order: ['B', 'C', 'D', 'A'], src: 'R422-3, R415-5 et R415-4',
+    bref: 'Le tram, puis priorité à droite.',
+    expl: 'Le tram passe d’abord. Ensuite, la jaune n’a personne à sa droite, puis la verte. La bleue tourne à gauche et a la verte à sa droite : elle passe en dernier.' },
+  { id: 'x-te', lvl: 7, tag: 'Carrefour en T + STOP', map: 'croix', arms: ['N', 'E', 'W'], env: 'montagne', signs: { E: 'prio', W: 'prio', N: 'stop' },
+    v: [v('A', 'bus', 'bus', 'E', 'W'), auto('B', 'jaune', 'W', 'N'), auto('C', 'bleue', 'N', 'E')], order: ['A', 'B', 'C'], src: 'R415-4 et R415-6',
+    bref: 'En face, puis à gauche, puis le STOP.',
+    expl: 'Le bus et la jaune sont sur la route prioritaire ; la jaune tourne à gauche, elle cède au bus. La bleue a un STOP : elle passe en dernier.' },
+  { id: 'x-piste', lvl: 7, tag: 'Piste cyclable + cédez-le-passage', map: 'croix', env: 'ville', signs: cedezEW, piste: 'S',
+    v: [auto('A', 'bleue', 'S', 'E'), v('B', 'vélo', 'velo', 'S', 'N', { piste: true }), auto('C', 'jaune', 'N', 'E'), auto('D', 'verte', 'W', 'E')], order: ['B', 'A', 'C', 'D'], src: 'R415-3, R415-4 et R415-7',
+    bref: 'Vélo, à droite, à gauche, puis le cédez.',
+    expl: 'Le vélo va tout droit : la bleue, qui coupe sa piste, le laisse passer. La jaune tourne à gauche : elle cède aux deux. La verte a un cédez-le-passage : en dernier.' },
+  { id: 'x-finprio', lvl: 7, tag: 'Fin de route prioritaire à trois', map: 'croix', env: 'campagne', signs: { S: 'finprio', N: 'finprio' },
+    v: [auto('A', 'violette', 'S', 'N'), v('B', 'tracteur', 'tracteur', 'E', 'W'), auto('C', 'jaune', 'N', 'S')], order: ['C', 'B', 'A'], src: 'R415-5',
+    bref: 'Losange barré : priorité à droite.',
+    expl: 'Losange barré : plus personne n’est prioritaire, c’est la priorité à droite. La jaune n’a personne à sa droite. Le tracteur est à droite de la violette : il passe avant elle.' },
+  { id: 'x-pieton', lvl: 7, tag: 'Feux + piéton + virage à gauche', map: 'croix', env: 'grandeville', signs: feuxNS, zebra: ['W'],
+    v: [auto('A', 'bleue', 'S', 'W'), pieton('P', 'W', { feu: 'vert' }), auto('C', 'jaune', 'E', 'W')], order: ['P', 'A', 'C'], src: 'R415-11 et R412-30',
+    bref: 'Piéton, puis le vert, puis le rouge.',
+    expl: 'La bleue a le vert mais tourne : elle laisse d’abord traverser le piéton. La jaune a le feu rouge : elle passe en dernier.' }
+];
+root.SC = SC; root.EXPERT = EXPERT;
+if (typeof module !== 'undefined') module.exports = { SC, EXPERT };
 })(typeof window !== 'undefined' ? window : globalThis);

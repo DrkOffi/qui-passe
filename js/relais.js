@@ -6,7 +6,7 @@
    Le relais est public : ce qui arrive n'est jamais sûr, et rien de personnel ne doit y passer. */
 (function (root) {
 const SERVEURS = { A: 'wss://broker.emqx.io:8084/mqtt', B: 'wss://broker.hivemq.com:8884/mqtt' };
-const LETTRES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TAILLE = 6, MAX = 1000;
+const LETTRES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TAILLE = 4, MAX = 1000;
 const PING = 3000, SILENCE = 8000, INSISTER = 25000; // en ms
 const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -17,9 +17,11 @@ function paquet(type, corps) {
   do { let o = n % 128; n = Math.floor(n / 128); taille.push(n ? o | 128 : o); } while (n);
   return new Uint8Array([type, ...taille, ...corps]);
 }
-// Un code lisible : lettre du serveur + 6 caractères. Rend null s'il est mal formé.
+// Un code court : 4 caractères au hasard, avec au moins un chiffre et une lettre (23/12/2026). Le premier dit le serveur. Rend null s'il est mal formé.
+const serveurDe = code => LETTRES.indexOf(code[0]) % 2 ? 'B' : 'A';
+function nouveauCode(serveur) { let c; do c = hasard(TAILLE); while (lireCode(c) !== c || serveurDe(c) !== serveur); return c; }
 function lireCode(txt) {
-  const t = String(txt || '').toUpperCase(), code = `([AB][${LETTRES}]{${TAILLE}})(?![A-Z0-9])`;
+  const t = String(txt || '').toUpperCase(), code = `((?=[A-Z]*[0-9])(?=[0-9]*[A-Z])[${LETTRES}]{${TAILLE}})(?![A-Z0-9])`;
   const m = new RegExp('DUEL-' + code).exec(t) || [...t.matchAll(new RegExp('(?<![A-Z0-9])' + code, 'g'))].pop(); // le lien d'abord, sinon le dernier mot possible
   return m ? m[1] : null;
 }
@@ -29,14 +31,14 @@ function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {} }) {
   if (code != null && lireCode(code) !== code) throw new Error('code de duel mal formé');
   const moi = hote ? 'h' : 'i', autre = hote ? 'i' : 'h', client = 'qp' + hasard(16);
   const salon = { code, hote, envoyer, fermer };
-  let ws, serveur = code ? code[0] : 'A', codeFixe = code != null, ferme = false, ouvert = false, dejaOuvert = false, essais = 0, tampon = new Uint8Array(0), ping, garde, vu = 0, coupeA = 0;
+  let ws, serveur = code ? serveurDe(code) : 'A', codeFixe = code != null, ferme = false, ouvert = false, dejaOuvert = false, essais = 0, tampon = new Uint8Array(0), ping, garde, vu = 0, coupeA = 0;
   const sujet = role => `quipasse/v1/${salon.code}/${role}`;
   const brut = p => { if (ws && ws.readyState === 1) ws.send(p); };
 
   function connecter() {
     if (ferme) return;
     etat('connexion');
-    if (!codeFixe) salon.code = serveur + hasard(TAILLE);
+    if (!codeFixe) salon.code = nouveauCode(serveur);
     const ici = ws = new WebSocket(SERVEURS[serveur], 'mqtt');
     ici.binaryType = 'arraybuffer'; tampon = new Uint8Array(0);
     garde = setTimeout(perdu, 6000);
@@ -90,6 +92,6 @@ function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {} }) {
   connecter();
   return salon;
 }
-root.Relais = { ouvrir, lireCode, SERVEURS };
+root.Relais = { ouvrir, lireCode, serveurDe, SERVEURS };
 if (typeof module !== 'undefined') module.exports = root.Relais;
 })(typeof window !== 'undefined' ? window : globalThis);

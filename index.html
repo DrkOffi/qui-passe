@@ -62,8 +62,9 @@
   <!-- Accueil -->
   <div class="ov on" id="accueil">
     <button id="reglages" class="rondBtn" aria-label="Réglages">⚙️</button>
+    <button id="gSolde"></button>
     <h1>QUI PASSE<span class="losange"><b>?</b></span></h1>
-    <p class="accroche">Tu connais tes priorités ?<br>3 vies pour le prouver.</p>
+    <p class="accroche">3 vies pour prouver tes priorités</p>
     <div id="chal" class="banner"></div>
     <button class="btn geant" id="play">JOUER</button>
     <section id="duel" aria-label="Défier un pote">
@@ -72,18 +73,61 @@
       <div id="duelCode" aria-label="Code du duel"></div>
       <p id="duelInfo" aria-live="polite"></p>
       <button class="btn" id="duelCopier">COPIER LE CODE</button>
-      <button class="btn sec" id="duelPartager">PARTAGER LE LIEN</button>
+      <div class="paire"><button class="btn sec" id="duelPartager">PARTAGER</button><button class="btn sec" id="duelQr">QR CODE</button></div>
       <button class="btn" id="duelCreer">CRÉER UN DUEL</button>
       <textarea id="duelLien" rows="2" readonly aria-label="Lien du duel"></textarea>
       <label for="codeIn">Tu as reçu un code ?</label>
-      <div class="codebox"><input id="codeIn" placeholder="Colle-le ici" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="duelRejoindre">C’EST PARTI</button></div>
+      <div class="codebox"><input id="codeIn" placeholder="4 caractères" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="duelRejoindre">C’EST PARTI</button></div>
       <p id="duelMsg" role="alert"></p>
       <button class="btn sec" id="duelRobot">🤖 S’ENTRAÎNER CONTRE LE ROBOT</button>
+      <div id="qr" role="dialog" aria-label="QR code du duel" hidden>
+        <p>Ton pote le scanne avec son appareil photo</p>
+        <div id="qrDessin"></div>
+        <b id="qrCode"></b>
+        <button class="btn" id="qrFermer">FERMER</button>
+      </div>
     </section>
     <button class="btn defi" id="duelBtn">⚔️ DÉFIER UN POTE<small id="duelTxt"></small></button>
     <button class="carteJour" id="defiJour"><span class="flamme">🔥<b id="serie">0</b></span><span><b>Défi du jour</b><small id="jourTxt"></small></span></button>
-    <div class="duo"><button class="btn sec" id="scoresBtn">🏆 Scores<small id="record"></small></button><button class="btn sec" id="tutoBtn">Comment jouer</button></div>
+    <div class="trio"><button class="btn sec" id="scoresBtn">🏆 Scores<small id="record"></small></button><button class="btn sec" id="garageBtn">🚗 Garage</button><button class="btn sec" id="tutoBtn">Comment jouer</button></div>
     <div class="small">Prototype. Règles à faire valider par un moniteur.</div>
+  </div>
+
+  <!-- Garage -->
+  <div class="ov feuille" id="garage">
+    <div class="tete"><h2>MON GARAGE</h2><b id="gPieces"></b></div>
+    <div id="gVue"></div>
+    <div id="gRayons"></div>
+    <div id="gObjets"></div>
+    <p id="gMessage" role="status"></p>
+    <div class="duo"><button class="btn sec" id="gFermer">RETOUR</button><button class="btn" id="gAcheter"></button></div>
+  </div>
+
+  <!-- Mini-jeu entre deux niveaux -->
+  <div class="ov feuille" id="manche">
+    <span class="chip" id="mNiveau"></span>
+    <h2 id="mTitre"></h2>
+    <p id="mBut" aria-live="polite"></p>
+    <ul id="mEtapes"></ul>
+    <div id="mEnjeu"></div>
+    <div id="mTemps"><i></i></div>
+    <div id="mZone"></div>
+    <button class="btn" id="mGo"></button>
+  </div>
+
+  <!-- Défi du jour -->
+  <div class="ov feuille" id="jour">
+    <h2 id="jTitre"></h2>
+    <p id="jSous"></p>
+    <div id="jMedaille" role="status"></div>
+    <ol id="jSemaine"></ol>
+    <div id="jSerie"></div>
+    <ul id="jPaliers"></ul>
+    <p id="jJoker" class="small"></p>
+    <p id="jRegle"></p>
+    <button class="btn" id="jGo"></button>
+    <div class="duo"><button class="btn sec" id="jFermer">RETOUR</button><button class="btn sec" id="jPartager">PARTAGER</button></div>
+    <textarea id="jTexte" rows="3" readonly aria-label="Message à partager"></textarea>
   </div>
 
   <!-- Tableau des scores -->
@@ -129,10 +173,25 @@
         <button class="btn sec" id="vEffRevue"></button>
       </section>
       <section>
+        <h3>Mini-jeux entre les niveaux</h3>
+        <div class="pastilles" id="vManches"></div>
+      </section>
+      <section>
+        <h3>Défi du jour</h3>
+        <span>Essayer celui de cette semaine, autant de fois que tu veux</span><div class="pastilles" id="vJours"></div>
+        <span>Voir une médaille</span><div class="pastilles" id="vMedailles"></div>
+        <button class="btn sec" id="vEffDefi"></button>
+      </section>
+      <section>
         <h3>Duel</h3>
         <button class="btn sec" id="vRobot">DUEL CONTRE LE ROBOT</button>
         <button class="btn sec" id="vBombe">VOIR LA BOMBE</button>
         <button class="btn sec" id="vCouronne">VOIR LA COURONNE</button>
+      </section>
+      <section>
+        <h3>Garage</h3>
+        <button class="btn sec" id="vPieces"></button>
+        <button class="btn sec" id="vEffGarage"></button>
       </section>
       <section>
         <h3>Remise à zéro</h3>
@@ -204,10 +263,15 @@
   <canvas id="feu" aria-hidden="true"></canvas>
 </div>
 <script src="js/scenes.js?v=6"></script>
+<script src="js/suite.js?v=6"></script>
 <script src="js/dessin.js?v=6"></script>
 <script src="js/jeu.js?v=6"></script>
 <script src="js/relais.js?v=6"></script>
+<script src="js/qr.js?v=6"></script>
 <script src="js/duel.js?v=6"></script>
+<script src="js/garage.js?v=6"></script>
+<script src="js/manches.js?v=6"></script>
+<script src="js/defi.js?v=6"></script>
 <script src="js/validation.js?v=6"></script>
 </body>
 </html>

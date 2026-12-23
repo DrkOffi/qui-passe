@@ -1,14 +1,14 @@
 /* Boucle de jeu, niveaux, accueil, tutoriel, sons, défis. Dessin et trajectoires : dessin.js. Duel en direct : duel.js. */
 (() => {
 const { dessiner, chemin, chemins, trajet, position, touche, tf, rot, BRAS } = Dessin;
-const SC = window.SC;
+const SC = window.SC, SUITE = window.SUITE; // SUITE : situations 39 à 200, de plus en plus dures, en partie normale
 const $ = id => document.getElementById(id);
 const svg = $('svg');
 const S = { phase: 'accueil', lives: 3, score: 0, niveau: 1, gTime: 0, sTime: 8.5, k: 0, cur: null, duel: null }; // gTime : temps tenu
 const Jeu = window.Jeu = {}; // ce que duel.js emprunte ; il y dépose `Jeu.duel`
-// Temps pour choisir : [score atteint, secondes]. Au-delà de 20 000, -0,3 s à chaque niveau, tous les 4000 points.
+// Temps pour choisir : [score atteint, secondes]. Au-delà de 20 000, un peu moins à chaque niveau, jusqu'au 200e.
 const LIMITES = [[14000, 4.5], [9000, 5], [5000, 5.6], [2000, 6.2], [1000, 6.8], [500, 7.5], [0, 8.5]];
-const limite = score => score >= 20000 ? Math.max(1.5, 4 - 0.3 * Math.floor((score - 20000) / 4000)) : LIMITES.find(([s]) => score >= s)[1];
+const limite = score => score >= 20000 ? 1.5 + 2.5 * 0.95 ** Math.floor((score - 20000) / 4000) : LIMITES.find(([s]) => score >= s)[1];
 const QUOTA = [2, 3, 3, 4, 4, 3]; // situations par niveau au premier passage
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -23,15 +23,17 @@ function rng(seed) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 function melange(liste, r) { const a = liste.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-// Niveaux croissants avec quelques situations de chacun, puis tout le reste mélangé, puis de nouveaux tours complets.
+// Quelques situations de chaque type, puis le reste mélangé, puis SUITE par paquets de plus en plus durs, puis les 100 plus dures en boucle.
 function serie(seed) {
   const r = rng(seed), suite = [], reste = [];
   QUOTA.forEach((n, i) => { const m = melange(SC.filter(s => s.lvl === i + 1), r); suite.push(...m.slice(0, n)); reste.push(...m.slice(n)); });
-  return prolonger(suite.concat(melange(reste, r)), r);
+  suite.push(...melange(reste, r));
+  for (let i = 0; i < SUITE.length; i += 9) suite.push(...melange(SUITE.slice(i, i + 9), r));
+  return prolonger(suite, r, SUITE.slice(-100));
 }
 // Six autres tours complets, sans deux fois la même situation de suite.
-function prolonger(suite, r) {
-  for (let i = 0; i < 6; i++) { const t = melange(SC, r); if (t[0] === suite[suite.length - 1]) t.push(t.shift()); suite = suite.concat(t); }
+function prolonger(suite, r, liste = SC) {
+  for (let i = 0; i < 6; i++) { const t = melange(liste, r); if (t[0] === suite[suite.length - 1]) t.push(t.shift()); suite = suite.concat(t); }
   return suite;
 }
 // Duel : la même suite chez les deux, de plus en plus dure.
@@ -47,14 +49,20 @@ let reserve = 0;
 function cadrer() {
   const w = $('stage').clientWidth, h = $('stage').clientHeight;
   if (!w || !h) return;
+  if (S.phase === 'accueil' && $('play').offsetHeight) { // carrefour au milieu de l'espace libre, entre le titre et JOUER
+    const y = e => e.getBoundingClientRect(), haut = y(document.querySelector('.accroche')).bottom;
+    reserve = Math.max(0, h - haut - y($('play')).top + 2 * y($('stage')).top);
+  }
   const u = 340 / Math.min(w, h);
-  svg.setAttribute('viewBox', `${200 - w * u / 2} ${Math.min(200 - (h - reserve) * u / 2, 600 - h * u)} ${w * u} ${h * u}`);
+  const y0 = 200 - (h - reserve) * u / 2; // le dessin s'arrête à 600 ; sur l'accueil, le bas de l'écran est opaque
+  svg.setAttribute('viewBox', `${200 - w * u / 2} ${S.phase === 'accueil' ? y0 : Math.min(y0, 600 - h * u)} ${w * u} ${h * u}`);
 }
 new ResizeObserver(() => { cadrer(); if (S.phase === 'tuto') placerBulle(); }).observe($('stage'));
 
 function montrer(s) {
   tour++;
-  Object.assign(S, { cur: JSON.parse(JSON.stringify(s)), k: 0, vertA: 0, courses: [] });
+  Object.assign(S, { cur: Jeu.garage ? Jeu.garage.habiller(JSON.parse(JSON.stringify(s))) : JSON.parse(JSON.stringify(s)), k: 0, vertA: 0, courses: [] });
+  if (S.phase === 'play' && S.valid?.i == null) Object.assign(S.cur, Dessin.monde(S.score)); // un nouveau monde tous les 20 000 points
   const choix = s.mode === 'choix';
   $('choix').classList.toggle('on', choix && S.phase !== 'accueil');
   if (choix) { $('question').textContent = s.q; s.choix.forEach((t, i) => $('choix' + i).textContent = t); }
@@ -82,7 +90,7 @@ function lancer(v, course, attente = 0) {
 }
 // Deux trajets minutés se touchent-ils ?
 function seCroisent(a, b) {
-  for (let t = Math.max(a.dep, b.dep), fin = Math.min(a.dep + a.duree, b.dep + b.duree); t < fin; t += 40)
+  for (let t = Math.max(a.dep, b.dep), fin = Math.min(a.dep + a.duree, b.dep + b.duree); t < fin; t += 25)
     if (touche(a.v, position(a, t - a.dep), b.v, position(b, t - b.dep), 9)) return true;
   return false;
 }
@@ -95,7 +103,8 @@ function partir(v, allure = 1) {
   for (const c of S.courses) if (c.v.type === 'pieton') course.dep = Math.max(course.dep, c.dep + c.duree);
   for (let i = 0; i < 120 && S.courses.some(c => seCroisent(c, course)); i++) course.dep += 50;
   S.courses.push(course);
-  lancer(v, course, course.dep - maintenant);
+  // Départ calé sur l'horloge, pas sur la prochaine image : sur un téléphone lent, deux véhicules pouvaient se toucher.
+  lancer(v, course, course.dep - maintenant).startTime = maintenant;
   return course.dep - maintenant;
 }
 // Quand tous ceux qui avaient le vert sont passés : orange, rouge, puis vert pour ceux qui attendaient.
@@ -154,6 +163,7 @@ const DEPARTS = {
   pompiers: () => [435, 488, 435].forEach((f, i) => note(f, i * 0.14, 0.15, 0.13, 'square'))
 };
 DEPARTS.ambulance = DEPARTS.pompiers;
+DEPARTS.trottinette = () => { DEPARTS.velo(); note(260, 0, 0.5, 0.06, 'sawtooth', 620); };
 // Bruit filtré : explosion (grave) ou mèche qui grésille (aigu). `usure` 0 : volume constant.
 function bruit(duree, volume, filtre, de, a, usure = 2.5) {
   if (muet || !audio) return;
@@ -198,16 +208,18 @@ function boum() {
   ajoute('txt', 'BOUM !', pop(), 1100);
 }
 
-/* ---------- Niveaux et bonus ---------- */
-const VIES_MAX = 5, DERNIERE_VIE = 5; // une vie en plus en arrivant aux niveaux 2 à 5, puis plus aucune : une partie finit toujours
+/* ---------- Niveaux : 3 vies au plus, aucune donnée ; un mini-jeu (manches.js) peut en rendre une ---------- */
+// En partie normale, chaque niveau est plus dur (on saute au moins jusqu'à ses situations) et plus vif (véhicules et enchaînements jusqu'à 1,5 fois plus rapides).
+const debutNiveau = n => n < 7 ? (n - 1) * 3 : 30 + (n - 6) * 5, allureDe = () => S.duel || S.defi ? 1 : Math.min(1.5, 1 + 0.025 * (S.niveau - 1));
+const DERNIER = 200; // dernier niveau (23/12/2026)
 const seuil = niveau => [2000, 5000, 9000, 14000, 20000][niveau - 1] || 20000 + 4000 * (niveau - 5); // score pour quitter ce niveau
 const multi = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
 const points = (serie, reste) => Math.round((100 + Math.max(0, reste) * 30) * multi(serie));
-// Ajoute des points au joueur `j` (S, ou le robot du duel) et rend une annonce par niveau franchi. `sec` : mort subite, pas de vie.
-function gagner(j, pts, sec = false) {
+// Ajoute des points au joueur `j` (S, ou le robot du duel) et rend une annonce par niveau franchi.
+function gagner(j, pts) {
   const bonus = [];
   j.score += pts;
-  while (j.score >= seuil(j.niveau)) bonus.push(++j.niveau <= DERNIERE_VIE && !sec && j.lives < VIES_MAX && ++j.lives ? '❤️ +1 vie' : '⏱️ Ça accélère !');
+  while (j.niveau < DERNIER && j.score >= seuil(j.niveau)) j.niveau++, bonus.push(j.niveau > 5 && j.niveau % 5 === 1 ? `🚀 ${Dessin.nomMonde(seuil(j.niveau - 1))}` : '⏱️ Plus dur, ça accélère !');
   return bonus;
 }
 // Le temps de réflexion ne coule pas tant que l'annonce est affichée.
@@ -238,7 +250,7 @@ function ecran(id) { // affiche un écran, ou aucun
   reserve = 0; S.pause = false; chut();
 }
 function nouvellePartie(seed, vs = null) {
-  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, mortSubite: false, valid: null });
+  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, mortSubite: false, valid: null, defi: null, pieces: 0 });
   $('app').classList.remove('enValid'); $('bonus').getAnimations().forEach(a => a.cancel());
   ecran(null); expliquer('');
 }
@@ -247,12 +259,11 @@ function startGame(seed, vs) {
   if (seed == null) { ({ seed, vs } = defi || { seed: hasard() }); defi = null; }
   nouvellePartie(+seed, vs);
   S.seq = serie(S.seed);
-  jourJoue();
   suivante();
 }
 function suivante() { jouer(S.seq[S.n % S.seq.length]); }
 function jouer(s) {
-  S.limit = S.sTime = S.duel ? Jeu.duel.limite() : limite(S.score);
+  S.limit = S.sTime = S.duel ? Jeu.duel.limite() : S.defi ? Jeu.defi.limite() : limite(S.score) + 0.5 * Math.max(0, s.v.length - 2); // une demi-seconde de plus par véhicule au-delà de deux
   S.phase = 'play';
   $('hint').textContent = S.valid?.reponse ? `${bonneReponse(s)} · ${s.src}` : s.mode === 'choix' ? '' : S.n < 3 ? 'Touche-les dans l’ordre où ils passent' : 'Qui passe d’abord ?';
   montrer(s);
@@ -266,10 +277,10 @@ function toucher(id) {
   if (!v || v.passe) return;
   const attendu = S.cur.order[S.k];
   if (id !== attendu) return rate('💥 Accident !', [[v, 1], [vehiculeDe(attendu), 1]]);
-  const attente = partir(v);
+  const attente = partir(v, allureDe());
   DEPARTS[v.type](); rebond(v);
   S.k++;
-  if (S.k === S.cur.order.length) reussi(attente + (v.type === 'pieton' ? 950 : 800)); else basculerFeux();
+  if (S.k === S.cur.order.length) reussi(attente + (v.type === 'pieton' ? 950 : 800) / allureDe()); else basculerFeux();
 }
 function rebond(v) {
   if (!calme.matches) v.el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 230, composite: 'add' });
@@ -290,14 +301,16 @@ function reussi(ms) {
   expliquer('✓ ' + S.cur.bref);
   if (S.essai) return Jeu.duel.essai(true, ms);
   S.phase = 'anim';
-  const avant = S.score, x = multi(S.streak), pts = points(++S.streak, S.sTime), bonus = gagner(S, pts, S.mortSubite);
+  const avant = S.score, x = multi(S.streak), pts = points(++S.streak, S.sTime), bonus = S.defi ? [] : gagner(S, pts);
   S.reussies++;
+  if (S.defi) { S.score += pts; Jeu.defi.noter(); }
+  Jeu.garage.crediter(avant, S.score);
   flotte('+' + pts, true); bandeau();
   if (multi(S.streak) > x) { sonMulti(multi(S.streak)); battre($('combo'), 1.6); } else sonBravo(S.streak);
   if (bonus.length) { annoncer(`NIVEAU ${S.niveau} !`, bonus.join('  ')); sonNiveau(); vibrer([40, 40, 80]); }
-  else if ([500, 1000].some(s => avant < s && S.score >= s)) annoncer('⏱️ Ça accélère !');
+  else if (!S.defi && [500, 1000].some(s => avant < s && S.score >= s)) annoncer('⏱️ Ça accélère !');
   Jeu.duel?.informer();
-  apres(ms, () => { S.n++; if (S.seq) suivante(); else jouer(S.cur); });
+  if (bonus.length && !S.duel) apres(Math.max(ms, 1300), () => Jeu.manches.lancer(enchainer)); else apres(ms, enchainer);
 }
 // Vie perdue. `mobiles` : [véhicule, allure, dépassement forcé], lancés ensemble jusqu'au choc.
 function rate(titre, mobiles = []) {
@@ -306,8 +319,11 @@ function rate(titre, mobiles = []) {
   S.phase = 'anim';
   const s = S.cur;
   S.streak = 0;
-  if (!S.valid?.infini) S.lives--;
+  // En partie normale, faire du mal à un piéton coûte deux vies (23/12/2026).
+  const pieton = !S.duel && !S.defi && mobiles.some(([v]) => v.type === 'pieton');
+  if (!S.valid?.infini) S.lives = Math.max(0, S.lives - (pieton ? 2 : 1));
   S.erreurs.push(s);
+  if (S.defi) Jeu.defi.noter();
   bandeau();
   let choc = mobiles.length ? 450 : 0;
   const courses = mobiles.map(([v, allure, double]) => Object.assign(trajet(v, chemin(s, v, double), allure), { dep: 0 }));
@@ -322,7 +338,7 @@ function rate(titre, mobiles = []) {
   apres(choc, () => { anims.forEach(a => a.pause()); boum(); });
   apres(choc + 1120, () => {
     S.phase = 'carte';
-    $('cTitle').textContent = titre;
+    $('cTitle').textContent = pieton ? '🚶 Piéton renversé : 2 vies perdues' : titre;
     $('cTag').textContent = s.tag;
     $('cExpl').textContent = s.expl;
     $('cOrder').textContent = bonneReponse(s);
@@ -332,7 +348,8 @@ function rate(titre, mobiles = []) {
   });
 }
 const bonneReponse = s => s.mode === 'choix' ? 'Bonne réponse : ' + s.choix[s.bon].toLowerCase() : 'Bon ordre : ' + s.order.map(id => s.v.find(v => v.id === id).nom).join(' → ');
-function continuer() { ecran(null); S.n++; if (S.seq) suivante(); else jouer(S.cur); }
+function enchainer() { S.n++; if (S.seq && !S.duel && !S.defi) S.n = Math.max(S.n, debutNiveau(S.niveau)); if (S.defi && S.n >= Jeu.defi.EPREUVES) Jeu.defi.finir(); else if (S.seq) suivante(); else jouer(S.cur); }
+function continuer() { ecran(null); enchainer(); }
 $('cNext').onclick = continuer;
 
 // Texte bref au milieu du plateau ; les points montent ensuite vers le score.
@@ -349,7 +366,7 @@ const coeurs = n => '❤️'.repeat(n) + '🖤'.repeat(Math.max(0, 3 - n));
 const duree = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function bandeau() {
   $('score').textContent = S.score; $('score').style.fontSize = [23, 19, 16, 13.5][Math.min(3, Math.max(0, String(S.score).length - 4))] + 'px'; // 5 vies tiennent à côté
-  $('niveau').textContent = 'Niveau ' + S.niveau;
+  $('niveau').textContent = S.defi ? `Épreuve ${Math.min(S.n + 1, Jeu.defi.EPREUVES)}/${Jeu.defi.EPREUVES}` : 'Niveau ' + S.niveau;
   $('lives').textContent = coeurs(S.lives);
   $('lives').setAttribute('aria-label', S.lives + (S.lives > 1 ? ' vies' : ' vie'));
   $('combo').textContent = 'x' + multi(S.streak); $('combo').classList.toggle('on', multi(S.streak) > 1);
@@ -387,7 +404,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 
 /* ---------- Fin de partie et défis ---------- */
 // Garde record, meilleur niveau et tableau des scores ; rend l'ancien record. Une partie du mode validation ne compte pas.
-function noterRecord(mode = S.seed === graineDuJour() ? 'jour' : 'solo') {
+function noterRecord(mode = 'solo') {
   const avant = +lire('best') || 0;
   if (S.valid) return avant;
   if (S.score) {
@@ -426,16 +443,16 @@ $('scoresBtn').onclick = tableau;
 $('sJouer').onclick = () => commencer(() => startGame());
 $('sFermer').onclick = () => accueil();
 function finir() {
+  if (S.defi) return Jeu.defi.finir();
   tour++;
   S.phase = 'over';
   const avant = noterRecord();
-  if (S.seed === graineDuJour() && !S.valid) garder('defi', JSON.stringify({ g: S.seed, s: Math.max(S.score, scoreDuJour() || 0) }));
   $('over').className = 'ov';
   ecran('over');
   $('choix').classList.remove('on');
   $('overTitre').textContent = 'GAME OVER';
   $('oSous').textContent = 'Tu n’as plus de vies';
-  $('oBilan').textContent = `Niveau ${S.niveau} · tenu ${duree(S.gTime)} · ${S.reussies} réussie${S.reussies > 1 ? 's' : ''}`;
+  $('oBilan').textContent = `Niveau ${S.niveau} · tenu ${duree(S.gTime)} · ${S.reussies} réussie${S.reussies > 1 ? 's' : ''}${S.pieces ? ` · +${S.pieces} 🪙` : ''}`;
   $('oScore').textContent = S.score;
   $('oBest').textContent = S.score > avant ? '🏆 Nouveau record !' : 'Record : ' + avant;
   $('oVs').textContent = S.vs == null ? '' : S.score > S.vs ? `Défi gagné ! Il fallait battre ${S.vs}.` : S.score === S.vs ? `Égalité à ${S.vs} !` : `Défi raté : il fallait battre ${S.vs}.`;
@@ -469,13 +486,6 @@ function defier(txt) { const d = lireCode(txt); if (d) { defi = d; accueil(); } 
 // Lien de défi ouvert alors que le jeu tourne déjà.
 addEventListener('hashchange', () => { const d = lireCode(location.hash); if (d) { defi = d; if (S.phase === 'accueil') afficherAccueil(); } });
 
-/* ---------- Défi du jour et jours d'affilée ---------- */
-const graineDuJour = (decalage = 0) => { const d = new Date(); d.setDate(d.getDate() + decalage); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-const objet = cle => { try { return JSON.parse(lire(cle)) || {}; } catch (e) { return {}; } };
-const scoreDuJour = () => { const d = objet('defi'); return d.g === graineDuJour() ? d.s : null; };
-const joursDeSuite = () => { const s = objet('serie'); return s.jour === graineDuJour() || s.jour === graineDuJour(-1) ? s.n : 0; };
-function jourJoue() { if (objet('serie').jour !== graineDuJour()) garder('serie', JSON.stringify({ n: joursDeSuite() + 1, jour: graineDuJour() })); }
-
 /* ---------- Accueil, avec la circulation derrière ---------- */
 const VITRINE = ['giratoire-1', 'pad-4', 'gauche-2', 'secours-2', 'gauche-5', 'feu-1', 'etroit-2', 'velo-1'];
 function accueil() {
@@ -489,12 +499,11 @@ function accueil() {
 }
 const couronnes = n => n > 5 ? '👑 × ' + n : '👑'.repeat(n);
 function afficherAccueil() {
-  const best = +lire('best') || 0, jour = scoreDuJour(), n = joursDeSuite();
+  const best = +lire('best') || 0;
   $('record').textContent = best ? `Record : ${best}` : '';
   const total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
   $('duelTxt').textContent = total ? `${suite ? couronnes(suite) + ' de suite · ' : ''}${total} couronne${total > 1 ? 's' : ''} au total` : 'En direct, chacun son téléphone';
-  $('serie').textContent = n;
-  $('jourTxt').textContent = jour != null ? `Fait : ${jour} points. Tu peux mieux ?` : n ? `${n} jour${n > 1 ? 's' : ''} d’affilée, continue !` : 'La même série pour tous';
+  Jeu.defi?.carte(); Jeu.garage?.carte();
   $('chal').textContent = defi ? `⚔️ Défi : bats ${defi.vs} points !` : '';
 }
 function circulation(i) {
@@ -505,7 +514,6 @@ function circulation(i) {
 let ensuite = () => startGame();
 const commencer = f => { if (lire('tuto')) f(); else { tuto(); ensuite = f; } };
 $('play').onclick = () => commencer(() => startGame());
-$('defiJour').onclick = () => commencer(() => startGame(graineDuJour()));
 $('tutoBtn').onclick = () => tuto(true);
 
 /* ---------- Tutoriel ---------- */
@@ -585,9 +593,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 window.QP = {
   S, startGame, serieDuel, tap: toucher, choisir, accueil, tuto, chemin, chemins,
   // Affiche une situation précise, hors partie.
-  show(id) { Jeu.duel?.quitter(); nouvellePartie(0); S.seq = null; jouer(SC.find(s => s.id === id)); }
+  show(id) { Jeu.duel?.quitter(); nouvellePartie(0); S.seq = null; jouer([...SC, ...SUITE, ...EXPERT].find(s => s.id === id) || id); }
 };
-Object.assign(Jeu, { $, S, SC, serie, seuil, jouer, sonNiveau, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
-  battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, jourJoue, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause });
+Object.assign(Jeu, { $, S, SC, serie, seuil, DERNIER, debutNiveau, jouer, sonNiveau, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
+  battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, melange, commencer, sonFin, sonBoum, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause });
 accueil();
 })();

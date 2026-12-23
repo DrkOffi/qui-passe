@@ -2,7 +2,7 @@
    À CHAQUE MISE EN LIGNE : remplacer 6 par 7 (etc.) dans « quipasse-v6 » et dans tous les « ?v=6 », ici ET dans index.html.
    Sans cela, le cache du navigateur (10 min chez GitHub Pages) peut mélanger la nouvelle page et les anciens scripts. */
 const CACHE = 'quipasse-v6';
-const FICHIERS = ['./', 'index.html', 'css/style.css?v=6', 'js/scenes.js?v=6', 'js/dessin.js?v=6', 'js/jeu.js?v=6', 'js/relais.js?v=6', 'js/duel.js?v=6', 'js/validation.js?v=6', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+const FICHIERS = ['./', 'index.html', 'css/style.css?v=6', 'js/scenes.js?v=6', 'js/suite.js?v=6', 'js/dessin.js?v=6', 'js/jeu.js?v=6', 'js/relais.js?v=6', 'js/qr.js?v=6', 'js/duel.js?v=6', 'js/garage.js?v=6', 'js/manches.js?v=6', 'js/defi.js?v=6', 'js/validation.js?v=6', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(cles => Promise.all(cles.filter(c => c.startsWith('quipasse-') && c !== CACHE).map(c => caches.delete(c))))
