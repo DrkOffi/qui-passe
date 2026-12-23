@@ -1,11 +1,14 @@
-/* Boucle de jeu, accueil, tutoriel, sons, défis. Le dessin et les trajectoires sont dans dessin.js. */
+/* Boucle de jeu, niveaux, accueil, tutoriel, sons, défis. Dessin et trajectoires : dessin.js. Duel en direct : duel.js. */
 (() => {
 const { dessiner, chemin, chemins, trajet, position, touche, tf, rot, BRAS } = Dessin;
 const SC = window.SC;
 const $ = id => document.getElementById(id);
 const svg = $('svg');
-const S = { phase: 'accueil', lives: 3, score: 0, gTime: 90, sTime: 10, k: 0, cur: null };
-const PARTIE = 90, LIMITE_MAX = 10, LIMITE_MIN = 6, LIMITE_PAS = 0.2; // en secondes
+const S = { phase: 'accueil', lives: 3, score: 0, niveau: 1, bouclier: false, gTime: 0, sTime: 8.5, k: 0, cur: null, duel: null }; // gTime : temps tenu
+const Jeu = window.Jeu = {}; // ce que duel.js emprunte ; il y dépose `Jeu.duel`
+// Temps pour choisir : [score atteint, secondes]. Au-delà de 20 000, -0,2 s tous les 7000 points.
+const LIMITES = [[14000, 4.5], [9000, 5], [5000, 5.6], [2000, 6.2], [1000, 6.8], [500, 7.5], [0, 8.5]];
+const limite = score => score >= 20000 ? Math.max(2.5, 4 - 0.2 * Math.floor((score - 20000) / 7000)) : LIMITES.find(([s]) => score >= s)[1];
 const QUOTA = [2, 3, 3, 4, 4, 3]; // situations par niveau au premier passage
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -20,12 +23,19 @@ function rng(seed) {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 function melange(liste, r) { const a = liste.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-// Niveaux croissants avec quelques situations de chacun, puis tout le reste mélangé.
+// Niveaux croissants avec quelques situations de chacun, puis tout le reste mélangé, puis de nouveaux tours complets.
 function serie(seed) {
   const r = rng(seed), suite = [], reste = [];
   QUOTA.forEach((n, i) => { const m = melange(SC.filter(s => s.lvl === i + 1), r); suite.push(...m.slice(0, n)); reste.push(...m.slice(n)); });
-  return suite.concat(melange(reste, r));
+  return prolonger(suite.concat(melange(reste, r)), r);
 }
+// Six autres tours complets, sans deux fois la même situation de suite.
+function prolonger(suite, r) {
+  for (let i = 0; i < 6; i++) { const t = melange(SC, r); if (t[0] === suite[suite.length - 1]) t.push(t.shift()); suite = suite.concat(t); }
+  return suite;
+}
+// Duel : la même suite chez les deux, de plus en plus dure.
+function serieDuel(seed) { const r = rng(seed); return prolonger(QUOTA.flatMap((_, i) => melange(SC.filter(s => s.lvl === i + 1), r)), r); }
 
 /* ---------- Minuteries : toutes annulées au changement d'écran ou de situation ---------- */
 let tour = 0;
@@ -55,7 +65,12 @@ function montrer(s) {
 }
 svg.addEventListener('pointerdown', e => {
   const el = e.target.closest('.veh');
-  if (el) { e.preventDefault(); toucher(el.dataset.id); }
+  if (!el) return;
+  e.preventDefault(); toucher(el.dataset.id);
+  const r = $('stage').getBoundingClientRect(), onde = document.createElement('i');
+  onde.className = 'onde'; onde.style.left = e.clientX - r.left + 'px'; onde.style.top = e.clientY - r.top + 'px';
+  $('stage').append(onde);
+  onde.animate(calme.matches ? [{ opacity: 0.7 }, { opacity: 0 }] : [{ opacity: 0.9, transform: 'scale(.3)' }, { opacity: 0, transform: 'scale(1.5)' }], 380).onfinish = () => onde.remove();
 });
 const vehiculeDe = id => S.cur.v.find(v => v.id === id);
 const feuDe = v => v.type === 'pieton' ? v.feu : S.cur.signs[v.from];
@@ -88,7 +103,15 @@ function partir(v, allure = 1) {
 function basculerFeux() {
   const reste = S.cur.v.filter(v => !v.passe), pieton = reste.some(v => v.type === 'pieton' && v.feu === 'rouge');
   if (S.vertA || reste.some(v => feuDe(v) === 'vert') || !reste.some(v => feuDe(v) === 'rouge')) return;
-  const mettre = (panneau, etat) => svg.querySelectorAll(`[data-panneau="${panneau}"] .light`).forEach(l => l.dataset.state = etat);
+  const mettre = (panneau, etat) => {
+    svg.querySelectorAll(`[data-panneau="${panneau}"] .light`).forEach(l => {
+      l.dataset.state = etat;
+      l.insertAdjacentHTML('beforeend', `<circle r="21" fill="#ffffff00" stroke-width="4" stroke="${{ vert: '#2ee06f', orange: '#ffa51f', rouge: '#ff3b38' }[etat]}"/>`);
+      const halo = l.lastElementChild;
+      halo.animate(calme.matches ? [{ opacity: 0.9 }, { opacity: 0 }] : [{ opacity: 1, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(1.35)' }], 450).onfinish = () => halo.remove();
+    });
+    if (!$('app').classList.contains('surAccueil')) note(etat === 'vert' ? 1500 : 950, 0, 0.05, 0.09, 'square');
+  };
   const delai = pieton ? 1500 : 1100;
   apres(350, () => mettre('vert', 'orange'));
   apres(900, () => mettre('vert', 'rouge'));
@@ -97,34 +120,53 @@ function basculerFeux() {
 }
 
 /* ---------- Sons ---------- */
-let audio = null, muet = lire('muet') === '1';
+let audio = null, sortie = null, muet = lire('muet') === '1';
 const chut = () => { try { speechSynthesis.cancel(); } catch (e) {} };
 function afficherSon() { $('mute').textContent = muet ? '🔇' : '🔊'; $('mute').setAttribute('aria-label', muet ? 'Remettre le son' : 'Couper le son'); }
 afficherSon();
 $('mute').onclick = () => { muet = !muet; garder('muet', muet ? '1' : '0'); afficherSon(); if (muet) chut(); };
 // Les navigateurs n'autorisent le son qu'après un geste du joueur.
 document.addEventListener('pointerdown', () => {
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) {}
-});
+  try {
+    if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); sortie = audio.createDynamicsCompressor(); sortie.connect(audio.destination); } // évite la saturation
+    if (audio.state === 'suspended') audio.resume();
+  } catch (e) {}
+}, true);
+document.addEventListener('click', e => { if (e.target.closest('button')) note(720, 0, 0.05, 0.1, 'sine', 520); });
 function note(freq, debut, duree, volume = 0.2, forme = 'triangle', fin = freq) {
   if (muet || !audio) return;
   const t = audio.currentTime + debut, o = audio.createOscillator(), g = audio.createGain();
   o.type = forme; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(fin, t + duree);
   g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + duree);
-  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + duree);
+  o.connect(g); g.connect(sortie); o.start(t); o.stop(t + duree);
 }
-const sonBravo = () => { note(660, 0, 0.12); note(990, 0.09, 0.18); };
-const sonFin = () => { [440, 370, 311, 262].forEach((f, i) => note(f, i * 0.22, 0.3, 0.25, 'square')); note(196, 0.9, 1.3, 0.3, 'square', 49); };
-function sonBoum() {
+// Deux notes montantes, plus aiguës avec la série.
+const sonBravo = (serie = 0) => { const f = 1.06 ** Math.min(12, serie); note(560 * f, 0.08, 0.12, 0.18); note(840 * f, 0.17, 0.18, 0.18); };
+const sonNiveau = () => [523, 659, 784, 1047, 1319].forEach((f, i) => note(f, i * 0.07, 0.22, 0.2));
+const sonMulti = x => [0, 4, 7, 12].forEach((d, i) => note((x === 3 ? 660 : 523) * 2 ** (d / 12), 0.1 + i * 0.05, 0.14, 0.16, 'square'));
+const sonBouclier = () => { note(1400, 0, 0.5, 0.2, 'triangle', 700); note(2100, 0.02, 0.35, 0.12, 'sine', 1900); };
+const DEPARTS = {
+  voiture: () => { note(75, 0, 0.3, 0.16, 'sawtooth', 190); bruit(0.25, 0.1, 'lowpass', 500, 1400); },
+  tracteur: () => [0, 0.09, 0.18, 0.27].forEach(d => note(62, d, 0.07, 0.22, 'square', 48)),
+  velo: () => [0, 0.13].forEach(d => { note(2300, d, 0.2, 0.1, 'sine'); note(3100, d, 0.14, 0.05, 'sine'); }),
+  bus: () => { note(156, 0, 0.28, 0.13, 'sawtooth'); note(196, 0, 0.28, 0.11, 'sawtooth'); },
+  tram: () => [0, 0.16].forEach(d => { note(1175, d, 0.4, 0.14, 'sine'); note(1760, d, 0.25, 0.07, 'sine'); }),
+  pieton: () => [0, 0.12, 0.24].forEach(d => note(210, d, 0.05, 0.22, 'sine', 90)),
+  pompiers: () => [435, 488, 435].forEach((f, i) => note(f, i * 0.14, 0.15, 0.13, 'square'))
+};
+DEPARTS.ambulance = DEPARTS.pompiers;
+// Bruit filtré : explosion (grave) ou mèche qui grésille (aigu). `usure` 0 : volume constant.
+function bruit(duree, volume, filtre, de, a, usure = 2.5) {
   if (muet || !audio) return;
-  const t = audio.currentTime, buf = audio.createBuffer(1, audio.sampleRate * 1.2, audio.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5) * 0.7;
-  const bruit = audio.createBufferSource(), grave = audio.createBiquadFilter();
-  bruit.buffer = buf; grave.type = 'lowpass';
-  grave.frequency.setValueAtTime(3500, t); grave.frequency.exponentialRampToValueAtTime(90, t + 1);
-  bruit.connect(grave); grave.connect(audio.destination); bruit.start(t);
-  note(130, 0, 0.9, 0.7, 'sine', 28);
+  const t = audio.currentTime, buf = audio.createBuffer(1, audio.sampleRate * duree, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, usure) * volume;
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter();
+  src.buffer = buf; f.type = filtre;
+  f.frequency.setValueAtTime(de, t); f.frequency.exponentialRampToValueAtTime(a, t + duree * 0.85);
+  src.connect(f); f.connect(sortie); src.start(t);
 }
+const sonFin = () => { [440, 370, 311, 262].forEach((f, i) => note(f, i * 0.22, 0.3, 0.25, 'square')); note(196, 0.9, 1.3, 0.3, 'square', 49); };
+const sonBoum = () => { bruit(1.2, 0.7, 'lowpass', 3500, 90); note(130, 0, 0.9, 0.7, 'sine', 28); };
 function dire(txt) {
   chut();
   if (muet || !window.speechSynthesis) return;
@@ -132,13 +174,15 @@ function dire(txt) {
 }
 const vibrer = motif => { try { navigator.vibrate && navigator.vibrate(motif); } catch (e) {} };
 
+function ajoute(cls, txt, images, duration, delay = 0) {
+  const e = document.createElement('div'); e.className = cls; e.textContent = txt; $('blast').appendChild(e);
+  e.animate(images, { duration, delay, easing: 'cubic-bezier(.15,.8,.3,1)' }); return e;
+}
+const pop = () => calme.matches ? [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
+  : [{ opacity: 0, transform: 'scale(.1) rotate(-15deg)' }, { opacity: 1, transform: 'scale(1.35) rotate(6deg)', offset: 0.25 }, { opacity: 1, transform: 'scale(1.1) rotate(-3deg)', offset: 0.8 }, { opacity: 0, transform: 'scale(1.3)' }];
 function boum() {
   sonBoum(); vibrer([200, 60, 300]);
-  const boite = $('blast'); boite.innerHTML = '';
-  const ajoute = (cls, txt, images, duration, delay = 0) => {
-    const e = document.createElement('div'); e.className = cls; e.textContent = txt; boite.appendChild(e);
-    e.animate(images, { duration, delay, easing: 'cubic-bezier(.15,.8,.3,1)' }); return e;
-  };
+  $('blast').innerHTML = '';
   if (!calme.matches) {
     ajoute('flash', '', [{ opacity: 0.95 }, { opacity: 0 }], 350);
     for (const d of [0, 130, 260]) ajoute('ring', '', [{ opacity: 1, transform: 'scale(.2)' }, { opacity: 0, transform: 'scale(4.5)' }], 800, d);
@@ -151,10 +195,38 @@ function boum() {
     }
     $('stage').animate([[0, 0], [-20, 10], [18, -12], [-15, -8], [12, 9], [-7, 4], [4, -2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px) rotate(${x / 8}deg)` })), { duration: 650 });
   }
-  const pop = calme.matches ? [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
-    : [{ opacity: 0, transform: 'scale(.1) rotate(-15deg)' }, { opacity: 1, transform: 'scale(1.35) rotate(6deg)', offset: 0.25 }, { opacity: 1, transform: 'scale(1.1) rotate(-3deg)', offset: 0.8 }, { opacity: 0, transform: 'scale(1.3)' }];
-  ajoute('emo', '💥', pop, 1100);
-  ajoute('txt', 'BOUM !', pop, 1100);
+  ajoute('emo', '💥', pop(), 1100);
+  ajoute('txt', 'BOUM !', pop(), 1100);
+}
+
+/* ---------- Niveaux et bonus ---------- */
+const VIES_MAX = 5;
+const seuil = niveau => [2000, 5000, 9000, 14000, 20000][niveau - 1] || 20000 + 7000 * (niveau - 5); // score pour quitter ce niveau
+const multi = serie => serie >= 6 ? 3 : serie >= 3 ? 2 : 1;
+const points = (serie, reste) => Math.round((100 + Math.max(0, reste) * 30) * multi(serie));
+// Ajoute des points au joueur `j` (S, ou le robot du duel) et rend les bonus des niveaux franchis. `sec` : mort subite, ni vie ni bouclier.
+function gagner(j, pts, sec = false) {
+  const vie = () => !sec && j.lives < VIES_MAX && ++j.lives && '❤️ +1 vie', bouclier = () => !sec && !j.bouclier && (j.bouclier = true) && '🛡️ Bouclier';
+  const plus = () => (j.score += 500) && '⭐ +500 points', bonus = [];
+  j.score += pts;
+  for (; j.score >= seuil(j.niveau); j.niveau++) bonus.push(j.niveau % 2 ? vie() || bouclier() || plus() : bouclier() || vie() || plus());
+  return bonus;
+}
+// Le temps de réflexion ne coule pas tant que l'annonce est affichée.
+function annoncer(titre, detail = '') {
+  const e = $('bonus'), ms = detail ? 1700 : 1200;
+  S.gel = performance.now() + ms;
+  e.firstElementChild.textContent = titre; e.lastElementChild.textContent = detail;
+  e.getAnimations().forEach(a => a.cancel());
+  e.animate(calme.matches ? [{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }]
+    : [{ opacity: 0, transform: 'scale(.3) rotate(-8deg)' }, { opacity: 1, transform: 'scale(1.12) rotate(2deg)', offset: 0.14 }, { opacity: 1, transform: 'none', offset: 0.22 }, { opacity: 1, transform: 'none', offset: 0.88 }, { opacity: 0, transform: 'translateY(-24px)' }], { duration: ms });
+}
+// Courte explication, à sa place sous le plateau ; elle déborde sur la situation suivante sans rien lui prendre.
+let finBref;
+function expliquer(txt) {
+  clearTimeout(finBref);
+  $('bref').textContent = txt; $('bref').classList.toggle('on', !!txt);
+  if (txt) finBref = setTimeout(() => $('bref').classList.remove('on'), 2500);
 }
 
 /* ---------- Partie ---------- */
@@ -163,15 +235,16 @@ let defi = lireCode(location.hash);
 
 function ecran(id) { // affiche un écran, ou aucun
   for (const e of document.querySelectorAll('.ov')) e.classList.toggle('on', e.id === id);
-  $('tuto').classList.remove('on');
+  for (const e of ['tuto', 'bombe', 'decompte']) $(e).classList.remove('on');
   $('app').classList.toggle('surAccueil', id === 'accueil');
   reserve = 0; S.pause = false; chut();
 }
 function nouvellePartie(seed, vs = null) {
-  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, gTime: PARTIE, n: 0, erreurs: [], phase: 'play' });
-  ecran(null);
+  Object.assign(S, { seed, vs, score: 0, lives: 3, streak: 0, niveau: 1, bouclier: false, gel: 0, gTime: 0, n: 0, reussies: 0, erreurs: [], phase: 'play', essai: false, mortSubite: false });
+  ecran(null); expliquer('');
 }
 function startGame(seed, vs) {
+  Jeu.duel?.quitter();
   if (seed == null) { ({ seed, vs } = defi || { seed: hasard() }); defi = null; }
   nouvellePartie(+seed, vs);
   S.seq = serie(S.seed);
@@ -180,25 +253,27 @@ function startGame(seed, vs) {
 }
 function suivante() { jouer(S.seq[S.n % S.seq.length]); }
 function jouer(s) {
-  S.limit = Math.max(LIMITE_MIN, LIMITE_MAX - S.n * LIMITE_PAS);
-  S.sTime = S.limit;
+  S.limit = S.sTime = S.duel ? Jeu.duel.limite() : limite(S.score);
   S.phase = 'play';
   $('hint').textContent = s.mode === 'choix' ? '' : S.n < 3 ? 'Touche-les dans l’ordre où ils passent' : 'Qui passe d’abord ?';
   montrer(s);
   bandeau();
 }
-const multi = () => S.streak >= 6 ? 3 : S.streak >= 3 ? 2 : 1;
 
 function toucher(id) {
   if (S.phase === 'tuto') { if (ETAPES[etape].touche === id) avancer(); return; }
-  if (S.phase !== 'play' || S.pause || S.cur.mode === 'choix') return;
+  if (S.phase !== 'play' && !S.essai || S.pause || S.cur.mode === 'choix') return;
   const v = vehiculeDe(id);
   if (!v || v.passe) return;
   const attendu = S.cur.order[S.k];
   if (id !== attendu) return rate('💥 Accident !', [[v, 1], [vehiculeDe(attendu), 1]]);
   const attente = partir(v);
+  DEPARTS[v.type](); rebond(v);
   S.k++;
   if (S.k === S.cur.order.length) reussi(attente + (v.type === 'pieton' ? 950 : 800)); else basculerFeux();
+}
+function rebond(v) {
+  if (!calme.matches) v.el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 230, composite: 'add' });
 }
 function choisir(i) {
   if (S.phase !== 'play' || S.pause || S.cur.mode !== 'choix') return;
@@ -206,24 +281,33 @@ function choisir(i) {
   if (i !== S.cur.bon) return rate(double ? '💥 Interdit !' : 'Tu pouvais doubler !', [[a, 1, double], [b, double ? 0.3 : 1], ...(c ? [[c, 1]] : [])]);
   // Les véhicules partent ensemble, celui de devant roule moins vite s'il est doublé.
   for (const v of S.cur.v) lancer(v, trajet(v, chemin(S.cur, v), v === b && double ? 0.35 : 1));
+  DEPARTS[a.type](); rebond(a);
   reussi(double ? 1250 : 900);
 }
 $('choix0').onclick = () => choisir(0);
 $('choix1').onclick = () => choisir(1);
 
 function reussi(ms) {
+  expliquer('✓ ' + S.cur.bref);
+  if (S.essai) return Jeu.duel.essai(true, ms);
   S.phase = 'anim';
-  S.streak++;
-  const pts = Math.round((100 + Math.max(0, S.sTime) * 30) * multi());
-  S.score += pts;
-  sonBravo(); flotte('+' + pts); bandeau();
+  const avant = S.score, x = multi(S.streak), pts = points(++S.streak, S.sTime), bonus = gagner(S, pts, S.mortSubite);
+  S.reussies++;
+  flotte('+' + pts, true); bandeau();
+  if (multi(S.streak) > x) { sonMulti(multi(S.streak)); battre($('combo'), 1.6); } else sonBravo(S.streak);
+  if (bonus.length) { annoncer(`NIVEAU ${S.niveau} !`, bonus.join('  ')); sonNiveau(); vibrer([40, 40, 80]); }
+  else if ([500, 1000].some(s => avant < s && S.score >= s)) annoncer('⏱️ Ça accélère !');
+  Jeu.duel?.informer();
   apres(ms, () => { S.n++; if (S.seq) suivante(); else jouer(S.cur); });
 }
 // Vie perdue. `mobiles` : [véhicule, allure, dépassement forcé], lancés ensemble jusqu'au choc.
 function rate(titre, mobiles = []) {
+  expliquer('');
+  if (S.essai) return Jeu.duel.essai(false);
   S.phase = 'anim';
-  S.lives--; S.streak = 0;
-  const s = S.cur;
+  const s = S.cur, protege = S.bouclier;
+  S.bouclier = false; S.streak = 0;
+  if (!protege) S.lives--;
   S.erreurs.push(s);
   bandeau();
   let choc = mobiles.length ? 450 : 0;
@@ -231,86 +315,126 @@ function rate(titre, mobiles = []) {
   boucle: for (let t = 0; t < 1000; t += 25) for (const a of courses) for (const b of courses)
     if (a.v.id < b.v.id && touche(a.v, position(a, t), b.v, position(b, t), -3)) { choc = t; break boucle; }
   const anims = courses.map(c => lancer(c.v, c));
-  if (S.lives <= 0) return apres(choc + 250, () => { anims.forEach(a => a.pause()); finir(true); });
-  apres(choc, () => { anims.forEach(a => a.pause()); boum(); });
-  apres(choc + 1120, () => {
+  if (S.lives <= 0) {
+    if (S.duel) Jeu.duel.ko(choc + 250);
+    return apres(choc + 250, () => { anims.forEach(a => a.pause()); if (!S.duel) finir(); });
+  }
+  Jeu.duel?.informer();
+  apres(choc, () => { anims.forEach(a => a.pause()); if (protege) { sonBouclier(); ajoute('emo', '🛡️', pop(), 900); } else boum(); });
+  apres(choc + (protege ? 850 : 1120), () => {
     S.phase = 'carte';
-    $('cTitle').textContent = titre;
+    $('cTitle').textContent = protege ? 'Le bouclier t’a protégé !' : titre;
     $('cTag').textContent = s.tag;
     $('cExpl').textContent = s.expl;
     $('cOrder').textContent = bonneReponse(s);
+    $('cNext').textContent = 'CONTINUER';
+    S.carteFin = performance.now() + 4000; // en duel, la carte se ferme seule
     ecran('card');
   });
 }
 const bonneReponse = s => s.mode === 'choix' ? 'Bonne réponse : ' + s.choix[s.bon].toLowerCase() : 'Bon ordre : ' + s.order.map(id => s.v.find(v => v.id === id).nom).join(' → ');
-$('cNext').onclick = () => { ecran(null); S.n++; if (S.seq) suivante(); else jouer(S.cur); };
+function continuer() { ecran(null); S.n++; if (S.seq) suivante(); else jouer(S.cur); }
+$('cNext').onclick = continuer;
 
-function flotte(t) {
-  $('float').textContent = t;
-  $('float').animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-30px)' }], { duration: 800 });
+// Texte bref au milieu du plateau ; les points montent ensuite vers le score.
+function flotte(t, versScore = false) {
+  const e = $('float'), a = e.getBoundingClientRect(), b = $('score').getBoundingClientRect();
+  e.textContent = t;
+  if (calme.matches) return e.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], 800);
+  e.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)', offset: 0.2 }, { opacity: 1, transform: 'translateY(0)', offset: versScore ? 0.5 : 0.8 },
+    { opacity: 0, transform: versScore ? `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top - a.top}px) scale(.45)` : 'none' }], { duration: 800, easing: 'ease-in' });
+  if (versScore) battre($('score'), 1.25, 700);
 }
+function battre(e, taille, delay = 0) { if (!calme.matches) e.animate([{ transform: 'scale(1)' }, { transform: `scale(${taille})` }, { transform: 'scale(1)' }], { duration: 260, delay }); }
+const coeurs = n => '❤️'.repeat(n) + '🖤'.repeat(Math.max(0, 3 - n));
+const duree = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 function bandeau() {
-  $('score').textContent = S.score;
-  $('lives').textContent = '❤️'.repeat(S.lives) + '🖤'.repeat(3 - S.lives);
+  $('score').textContent = S.score; $('score').style.fontSize = [23, 19, 16, 13.5][Math.min(3, Math.max(0, String(S.score).length - 4))] + 'px'; // 5 vies et un bouclier tiennent à côté
+  $('niveau').textContent = 'Niveau ' + S.niveau;
+  $('bouclier').classList.toggle('on', S.bouclier);
+  $('lives').textContent = coeurs(S.lives);
   $('lives').setAttribute('aria-label', S.lives + (S.lives > 1 ? ' vies' : ' vie'));
-  $('combo').textContent = 'x' + multi(); $('combo').classList.toggle('on', multi() > 1);
-  $('clock').textContent = Math.max(0, Math.ceil(S.gTime)) + ' s';
+  $('combo').textContent = 'x' + multi(S.streak); $('combo').classList.toggle('on', multi(S.streak) > 1);
+  $('clock').textContent = duree(S.gTime);
   const part = Math.max(0, S.sTime / S.limit);
-  $('tfill').style.transform = `scaleX(${part})`; $('tfill').classList.toggle('low', part < 0.3);
+  $('tfill').style.transform = `scaleX(${part})`; $('tfill').classList.toggle('low', part < 0.3); $('tbar').classList.toggle('urgent', S.sTime < 2);
 }
 let dernier = performance.now();
-function horloge(t) {
-  const dt = Math.min(0.1, Math.max(0, (t - dernier) / 1000)); dernier = t;
-  if (S.phase === 'play' && !S.pause) {
-    S.gTime -= dt; S.sTime -= dt;
+// Fait avancer le temps. En duel il est réel : duel.js appelle aussi `pas` quand l'appli est en arrière-plan.
+function pas() {
+  const t = performance.now(), dt = Math.min(S.duel ? Infinity : 0.1, Math.max(0, (t - dernier) / 1000)); dernier = t;
+  Jeu.duel?.avancer();
+  if (!S.duel && !S.pause && (S.phase === 'play' || S.phase === 'anim')) S.gTime += dt;
+  if ((S.phase === 'play' || S.essai) && !S.pause) {
+    const demi = Math.ceil(S.sTime * 2);
+    if (t >= S.gel) S.sTime -= dt;
+    if (S.sTime > 0 && S.sTime < 2 && Math.ceil(S.sTime * 2) < demi) note(demi % 2 ? 1250 : 950, 0, 0.04, 0.13, 'square');
     bandeau();
-    if (S.gTime <= 0) finir(false);
-    else if (S.sTime <= 0) rate('⏱ Trop lent !');
+    if (S.sTime <= 0) rate('⏱ Trop lent !');
+  } else if (S.phase === 'carte' && S.duel) {
+    $('cNext').textContent = `CONTINUER (${Math.max(0, Math.ceil((S.carteFin - t) / 1000))})`;
+    if (t >= S.carteFin) continuer();
   }
-  requestAnimationFrame(horloge);
 }
+function horloge() { pas(); requestAnimationFrame(horloge); }
 requestAnimationFrame(horloge);
 
 /* ---------- Pause ---------- */
-function pause() { if (!['play', 'anim'].includes(S.phase) || S.pause) return; S.pause = true; $('pause').classList.add('on'); }
-$('pauseBtn').onclick = pause;
+function pause() { if (!['play', 'anim'].includes(S.phase) || S.pause) return; S.pause = true; textesPause('Pause', '', 'REPRENDRE', 'ACCUEIL'); }
+function textesPause(...textes) { ['pauseTitre', 'pauseTxt', 'reprendre', 'quitter'].forEach((id, i) => { $(id).textContent = textes[i]; }); $('pause').classList.add('on'); }
+$('pauseBtn').onclick = () => { if (S.duel) Jeu.duel.sortie(); else pause(); };
 $('reprendre').onclick = () => { S.pause = false; $('pause').classList.remove('on'); };
-$('quitter').onclick = () => accueil();
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); chut(); } });
+$('quitter').onclick = () => { if (S.duel) Jeu.duel.abandonner(); else accueil(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!S.duel) pause(); chut(); } });
 
 /* ---------- Fin de partie et défis ---------- */
-function finir(plusDeVie) {
+// Garde record et meilleur niveau ; rend l'ancien record.
+function noterRecord() {
+  const avant = +lire('best') || 0;
+  garder('best', Math.max(avant, S.score));
+  garder('niveau', Math.max(+lire('niveau') || 1, S.niveau));
+  return avant;
+}
+function finir() {
   tour++;
   S.phase = 'over';
-  const avant = +lire('best') || 0, best = Math.max(avant, S.score);
-  garder('best', best);
+  const avant = noterRecord();
   if (S.seed === graineDuJour()) garder('defi', JSON.stringify({ g: S.seed, s: Math.max(S.score, scoreDuJour() || 0) }));
+  $('over').className = 'ov';
   ecran('over');
   $('choix').classList.remove('on');
-  $('over').classList.toggle('temps', !plusDeVie);
-  $('overTitre').textContent = plusDeVie ? 'GAME OVER' : 'TEMPS ÉCOULÉ !';
-  $('oSous').textContent = plusDeVie ? 'Tu n’as plus de vies' : 'Les 90 secondes sont passées';
+  $('overTitre').textContent = 'GAME OVER';
+  $('oSous').textContent = 'Tu n’as plus de vies';
+  $('oBilan').textContent = `Niveau ${S.niveau} · tenu ${duree(S.gTime)} · ${S.reussies} réussie${S.reussies > 1 ? 's' : ''}`;
   $('oScore').textContent = S.score;
-  $('oBest').textContent = S.score > avant ? '🏆 Nouveau record !' : 'Record : ' + best;
+  $('oBest').textContent = S.score > avant ? '🏆 Nouveau record !' : 'Record : ' + avant;
   $('oVs').textContent = S.vs == null ? '' : S.score > S.vs ? `Défi gagné ! Il fallait battre ${S.vs}.` : S.score === S.vs ? `Égalité à ${S.vs} !` : `Défi raté : il fallait battre ${S.vs}.`;
+  regleRatee();
+  $('share').textContent = 'PARTAGER MON SCORE'; $('shareTxt').classList.remove('on');
+  sonFin(); vibrer(500);
+}
+function regleRatee() {
   const s = S.erreurs[S.erreurs.length - 1], regle = $('oRegle');
   regle.innerHTML = '<b></b><span></span>';
-  regle.firstChild.textContent = s ? 'À retenir : ' + s.tag : 'Aucune erreur, bravo !';
-  regle.lastChild.textContent = s ? s.expl : 'Tu as respecté toutes les priorités.';
-  $('share').textContent = 'DÉFIER'; $('shareTxt').classList.remove('on');
-  if (plusDeVie) { sonFin(); vibrer(500); } else { note(880, 0, 0.25, 0.25, 'square'); note(880, 0.35, 0.25, 0.25, 'square'); note(880, 0.7, 0.6, 0.25, 'square'); }
+  regle.firstChild.textContent = s ? 'À retenir : ' + s.tag : '';
+  regle.lastChild.textContent = s ? s.expl : '';
 }
 $('again').onclick = () => startGame(hasard());
 $('home').onclick = () => accueil();
-$('share').onclick = async () => {
-  const code = `${S.seed}-${S.score}`, lien = location.protocol.startsWith('http') ? ` ${location.origin}${location.pathname}#defi-${code}` : '';
-  const text = `J’ai fait ${S.score} points sur « Qui passe ? » 🚦 Tu fais mieux ? Code défi : ${code}${lien}`;
-  try { if (navigator.share) return await navigator.share({ text }); await navigator.clipboard.writeText(text); $('share').textContent = 'COPIÉ ✓'; }
+const lienVers = ancre => location.protocol.startsWith('http') ? ` ${location.origin}${location.pathname}#${ancre}` : '';
+// Partage du téléphone, sinon copie ; `zone` montre le texte, à copier soi-même si besoin.
+async function partager(text, bouton, zone) {
+  try { if (navigator.share) return await navigator.share({ text }); await navigator.clipboard.writeText(text); bouton.textContent = 'COPIÉ ✓'; }
   catch (e) { if (e.name === 'AbortError') return; }
-  $('shareTxt').value = text; $('shareTxt').classList.add('on');
+  zone.value = text; zone.classList.add('on');
+}
+$('share').onclick = () => {
+  const code = `${S.seed}-${S.score}`;
+  return partager(`J’ai fait ${S.score} points sur « Qui passe ? » 🚦 Tu fais mieux ? Code défi : ${code}${lienVers('defi-' + code)}`, $('share'), $('shareTxt'));
 };
 function lireCode(txt) { const m = /(\d{1,8})-(\d{1,6})/.exec(txt || ''); return m ? { seed: +m[1], vs: +m[2] } : null; }
-$('codeBtn').onclick = () => { defi = lireCode($('codeIn').value); if (!defi) { $('codeIn').value = ''; $('codeIn').placeholder = 'Ex. 4821-1350'; } $('codeIn').blur(); afficherAccueil(); };
+// Ancien code de défi par score : proposé sur l'accueil. Rend faux si le texte n'en contient pas.
+function defier(txt) { const d = lireCode(txt); if (d) { defi = d; accueil(); } return !!d; }
 
 // Lien de défi ouvert alors que le jeu tourne déjà.
 addEventListener('hashchange', () => { const d = lireCode(location.hash); if (d) { defi = d; if (S.phase === 'accueil') afficherAccueil(); } });
@@ -325,15 +449,20 @@ function jourJoue() { if (objet('serie').jour !== graineDuJour()) garder('serie'
 /* ---------- Accueil, avec la circulation derrière ---------- */
 const VITRINE = ['giratoire-1', 'pad-4', 'gauche-2', 'secours-2', 'gauche-5', 'feu-1', 'etroit-2', 'velo-1'];
 function accueil() {
+  Jeu.duel?.quitter();
   tour++;
   S.phase = 'accueil';
+  $('accueil').classList.remove('duelOuvert');
   ecran('accueil');
   afficherAccueil();
   circulation(0);
 }
+const couronnes = n => n > 5 ? '👑 × ' + n : '👑'.repeat(n);
 function afficherAccueil() {
   const best = +lire('best') || 0, jour = scoreDuJour(), n = joursDeSuite();
-  $('record').textContent = best ? '🏆 Ton record : ' + best : '';
+  $('record').textContent = best ? `🏆 Ton record : ${best} · niveau ${+lire('niveau') || 1}` : '';
+  const total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
+  $('duelTxt').textContent = total ? `${suite ? couronnes(suite) + ' de suite · ' : ''}${total} couronne${total > 1 ? 's' : ''} au total` : 'En direct, chacun son téléphone';
   $('serie').textContent = n;
   $('jourTxt').textContent = jour != null ? `Fait : ${jour} points. Tu peux mieux ?` : n ? `${n} jour${n > 1 ? 's' : ''} d’affilée, continue !` : 'La même série pour tous';
   $('chal').textContent = defi ? `⚔️ Défi : bats ${defi.vs} points !` : '';
@@ -360,11 +489,12 @@ const ETAPES = [
   { sc: STOP_CEDEZ, vise: '[data-ligne="cedez"]', touche: 'A', halo: ['E', 'W'], txt: '<b>STOP</b> <i class="trait"></i> ligne continue : arrêt obligatoire.<br><b>Cédez</b> <i class="trait cedez"></i> pointillés : tu laisses passer.<br>La <b>bleue</b> est prioritaire : touche-la !',
     dit: 'Stop, ligne continue : arrêt obligatoire. Cédez-le-passage, pointillés : tu laisses passer. La bleue est prioritaire : touche-la !' },
   { sc: 'pieton-2', touche: 'P', dx: 6, txt: 'Un <b>piéton</b> s’engage ? La voiture le laisse traverser. Touche le piéton d’abord !' },
-  { vise: '#lives', haut: true, txt: 'Tu as <b>3 vies</b> et <b>90 secondes</b>. La barre qui descend, c’est ton temps pour ce carrefour. Une erreur ou trop lent : boum, une vie en moins !' }
+  { vise: '#lives', haut: true, txt: 'Tu as <b>3 vies</b> : tiens le plus longtemps possible ! La barre qui descend, c’est ton temps pour ce carrefour. Une erreur ou trop lent : boum, une vie en moins !' }
 ];
 let etape = 0;
 function tuto(depuisAide = false) {
-  Object.assign(S, { phase: 'tuto', lives: 3, score: 0, streak: 0, gTime: PARTIE, sTime: 7, limit: 10, seq: null });
+  Jeu.duel?.quitter();
+  Object.assign(S, { phase: 'tuto', lives: 3, score: 0, streak: 0, niveau: 1, bouclier: false, gel: 0, gTime: 0, sTime: 6, limit: 8.5, seq: null, essai: false });
   garder('tuto', '1');
   ensuite = depuisAide ? null : () => startGame();
   ecran(null);
@@ -408,6 +538,7 @@ function avancer() {
   if (!e.touche) return suite();
   $('tuto').classList.add('attend'); chut();
   const attente = partir(vehiculeDe(e.touche));
+  DEPARTS[vehiculeDe(e.touche).type](); rebond(vehiculeDe(e.touche));
   basculerFeux(); sonBravo();
   apres(attente + 1200, suite);
 }
@@ -421,9 +552,11 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 window.QP = {
-  S, startGame, tap: toucher, choisir, accueil, tuto, chemin, chemins,
+  S, startGame, serieDuel, tap: toucher, choisir, accueil, tuto, chemin, chemins,
   // Affiche une situation précise, hors partie.
-  show(id) { nouvellePartie(0); S.seq = null; jouer(SC.find(s => s.id === id)); }
+  show(id) { Jeu.duel?.quitter(); nouvellePartie(0); S.seq = null; jouer(SC.find(s => s.id === id)); }
 };
+Object.assign(Jeu, { $, S, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
+  battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, jourJoue, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause });
 accueil();
 })();

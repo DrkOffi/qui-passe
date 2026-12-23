@@ -175,7 +175,10 @@ const ENV = {
   campagne: { sol: '#b5cc6f', bord: '#d8c79a', large: 5, route: '#565b66' },
   montagne: { sol: '#93b59a', bord: '#b9b4a8', large: 6, route: '#525965' },
   plage:    { sol: '#f6dfa6', bord: '#fff3d6', large: 14, route: '#5d6472' },
-  hiver:    { sol: '#e9f1f9', bord: '#c9d8e8', large: 7, route: '#525d6d' }
+  hiver:    { sol: '#e9f1f9', bord: '#c9d8e8', large: 7, route: '#525d6d' },
+  grandeville: { sol: '#b4bcc7', bord: '#e3e7ec', large: 18, route: '#434a59' },
+  automne:  { sol: '#d3a758', bord: '#a87b4d', large: 6, route: '#565564' },
+  nuit:     { sol: '#1b2745', bord: '#46527a', large: 18, route: '#323a4f' }
 };
 const rect = (x, y, w, h, c, plus = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${plus}/>`;
 const ligne = (x1, y1, x2, y2, w, tirets = '', plus = '', c = '#fff') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" ${tirets && `stroke-dasharray="${tirets}"`} ${plus}/>`;
@@ -231,7 +234,7 @@ function routes(s, e) {
   if (croix) for (const [a, b] of ['SE', 'EN', 'NW', 'WS']) if (bras.includes(a) && bras.includes(b)) h += tourne(BRAS[a], `<path d="M239 239 H254 A14 14 0 0 0 240 254 H239 Z" fill="${c}"/>`);
   if (s.arret) h += `<path d="M239 92 C258 94 275 104 275 126 V244 C275 260 244 268 239 268 Z" fill="${c}"/>` + trait('M242 146 l28 14 -28 14 28 14 -28 14 28 14 -28 14 28 14', '#facc15', 2.4);
   if (s.map === 'sortie') h += rect(258, 100, 400, 200, '#7d8492', 'rx="8"') + `<path d="M240 172 L260 178 V222 L240 228 Z" fill="#cfc8bb" stroke="#a8a195" stroke-width="1.5"/>` + [116, 146, 176, 224, 254, 284].map(y => ligne(312, y, 420, y, 2.4)).join('');
-  if (rond) h += `<circle cx="200" cy="200" r="86" fill="${c}"/><circle cx="200" cy="200" r="38" fill="${e.bord}" stroke="#fff" stroke-width="3"/><circle cx="200" cy="200" r="31" fill="#6fae5c"/>` + ilot(s);
+  if (rond) h += `<circle cx="200" cy="200" r="86" fill="${c}"/><circle cx="200" cy="200" r="38" fill="${e.bord}" stroke="#fff" stroke-width="3"/><circle cx="200" cy="200" r="31" fill="${s.env === 'nuit' ? '#2c6b50' : '#6fae5c'}"/>` + ilot(s);
   if (s.rails) for (const y of [171, 189, 211, 229]) h += ligne(PRES, y, LOIN, y, 4.5, '', '', '#2b303a') + ligne(PRES, y, LOIN, y, 2, '', '', '#c3cad5');
   if (s.piste) h += tourne(BRAS[s.piste], pisteCyclable());
   // Marquages
@@ -242,8 +245,8 @@ function routes(s, e) {
   if (s.obstacle) h += tourne(BRAS[s.obstacle], travaux());
   return h;
 }
-const ilot = s => s.env === 'ville' ? disque(200, 200, 15, '#e2e8f0') + disque(200, 200, 12, '#56c2ee') + disque(200, 200, 4, '#fff')
-  : arbre(200, 200, 17) + [0, 60, 120, 180, 240, 300].map(a => disque(200 + 24 * Math.cos(a / 57.3), 200 + 24 * Math.sin(a / 57.3), 3, a % 120 ? '#facc15' : '#f472b6')).join('');
+const ilot = s => ['ville', 'grandeville', 'nuit'].includes(s.env) ? disque(200, 200, 15, '#e2e8f0') + disque(200, 200, 12, '#56c2ee') + disque(200, 200, 4, '#fff')
+  : arbre(200, 200, 17, s.env === 'automne' ? ROUX[0] : undefined) + [0, 60, 120, 180, 240, 300].map(a => disque(200 + 24 * Math.cos(a / 57.3), 200 + 24 * Math.sin(a / 57.3), 3, a % 120 ? '#facc15' : '#f472b6')).join('');
 function travaux() {
   const cone = (x, y) => disque(x, y, 5, '#f97316') + disque(x, y, 2.6, '#fff') + disque(x, y, 1.2, '#f97316');
   const barriere = y => rect(205, y, 32, 8, '#fff', 'rx="2"') + [205, 217, 229].map(x => `<polygon points="${x},${y + 8} ${x + 4},${y} ${x + 9},${y} ${x + 5},${y + 8}" fill="${ROUGE}"/>`).join('');
@@ -269,6 +272,28 @@ function maison(x, y, w, h, [clair, sombre]) {
     + `<path d="M${x - w / 2} ${y} h${w}" stroke="#0f172a40" stroke-width="1.5"/>` + rect(x + w / 4 - 4, y - h / 3, 8, 8, '#8a4b3c', 'stroke="#fff8"') + rect(x - w / 4 - 5, y + h / 6, 10, 7, '#bfe3f7', 'rx="1" stroke="#0f172a40"');
 }
 function bonhommeDeNeige(x, y) { return ombre(x, y + 2, 10) + `<g fill="#fff" stroke="#b6c6d6"><circle cx="${x}" cy="${y + 5}" r="9"/><circle cx="${x}" cy="${y - 6}" r="6.5"/></g>` + disque(x - 2, y - 7, 1, NOIR) + disque(x + 2, y - 7, 1, NOIR) + `<polygon points="${x},${y - 5.5} ${x + 7},${y - 4} ${x},${y - 3.5}" fill="#f97316"/>` + trait(`M${x - 5} ${y - 1} H${x + 5}`, '#ef4444', 2.6); }
+// Immeuble vu du dessus et un peu du sud : le toit, puis la façade et ses rangées de fenêtres.
+function immeuble(x, y, w, h, haut, [toit, mur, vitre], r, [pelouse, bosquet, allee] = ['#7db35f', '#4c8a45', '#e8dcc0']) {
+  const g = x - w / 2, t = y - (h + haut) / 2, b = t + h, cy = t + h / 2, choix = Math.floor(r() * 4);
+  let s = rect(g + 7, t + 9, w, h + haut, '#0f172a33', 'rx="2"') + rect(g, b - 2, w, haut + 2, mur);
+  for (let i = b + 5; i < b + haut - 2; i += 8) s += ligne(g + 4, i, g + w - 3, i, 4.4, r() < .5 ? '5 3.5' : '7 3', '', vitre);
+  s += rect(g, t, w, h, toit, 'stroke="#0f172a40"') + rect(g + 3, t + 3, w - 6, h - 6, '#ffffff24');
+  if (choix === 0 && w > 44) return s + disque(x, cy, 13, '#475569') + `<circle cx="${x}" cy="${cy}" r="10.5" fill="none" stroke="#facc15" stroke-width="1.6"/>` + trait(`M${x - 4} ${cy - 5} V${cy + 5} M${x + 4} ${cy - 5} V${cy + 5} M${x - 4} ${cy} H${x + 4}`, '#fff', 2);
+  if (choix === 1) return s + rect(g + 6, t + 6, w - 12, h - 12, pelouse, 'rx="3"') + rect(x - 2, t + 6, 4, h - 12, allee) + disque(g + 12, cy, 4.5, bosquet) + disque(g + w - 12, cy - 3, 5, bosquet);
+  if (choix === 2 && w > 44) return s + rect(g + 8, cy - 7, w - 28, 14, '#fff', 'rx="4"') + rect(g + 10, cy - 5, w - 32, 10, '#38bdf8', 'rx="3"') + [0, 7].map(d => rect(g + w - 16, cy - 7 + d, 8, 4, '#f59e0b', 'rx="1"')).join('');
+  return s + rect(g + 7, t + 7, 11, 9, '#8b95a5', 'rx="1" stroke="#0f172a40"') + disque(g + 12.5, t + 11.5, 3, '#cbd5e1') + rect(g + w - 17, t + h - 15, 10, 8, '#8b95a5', 'rx="1" stroke="#0f172a40"') + rect(x - 5, cy - 4, 10, 7, '#0f172a2e');
+}
+function parking(x, y, r) {
+  let s = rect(x - 34, y - 26, 68, 52, '#6d7686', 'rx="4"') + [-30, -10, 10, 30].map(d => ligne(x + d, y - 23, x + d, y + 23, 1.6)).join('');
+  for (const d of [-20, 0, 20]) if (r() < .75) s += `<g transform="translate(${x + d} ${y + (r() < .5 ? -3 : 3)}) scale(.62)" opacity=".9">${carrosserie(['#aeb6c2', '#7d8896', '#c9b99a', '#8b6a6a'][Math.floor(r() * 4)], 23, 13)}</g>`;
+  return s;
+}
+const feuille = (x, y, r) => `<path d="M${x - 4} ${y} q4 -5 8 0 q-4 5 -8 0" fill="${['#c2410c', '#ea8a1f', '#f2c14e', '#9f3a1c'][Math.floor(r() * 4)]}" transform="rotate(${Math.floor(r() * 180)} ${x} ${y})"/>`;
+const lampadaire = (x, y) => `<circle cx="${x}" cy="${y}" r="58" fill="url(#lueur)"/>` + disque(x, y, 4.5, '#0f172a') + disque(x, y, 3, '#fff3c4');
+// toit, façade, fenêtres
+const IMMEUBLES = [['#c5ccd6', '#5f7089', '#cfe8f7'], ['#dcc9ab', '#a08463', '#fdf3dc'], ['#c98b74', '#8a5646', '#f7dfc9'], ['#9db9cf', '#3f627f', '#bfe3f7'], ['#eceff3', '#8391a6', '#dff1fb']];
+const IMMEUBLES_NUIT = [['#34406a', '#26304f', '#ffd76a'], ['#3d3a63', '#2c2a4a', '#ffc24d'], ['#2c4a63', '#203649', '#ffe9a8'], ['#4a3d5c', '#352b44', '#ffd76a']];
+const ROUX = [['#a8431c', '#d2641f', '#f0923a'], ['#b9771a', '#e0a02a', '#f7cb5c'], ['#8c2f22', '#b8432b', '#dc6d44'], ['#7a6a2a', '#a3903a', '#cdbb5e']];
 const TOITS = [['#d9694c', '#bf5238'], ['#5b7a99', '#48647f'], ['#e2a04a', '#c98534'], ['#8b6fb0', '#735897'], ['#4f9d94', '#3d837b']];
 
 // Zones interdites au décor : routes, panneaux, piétons, parking... [x0, y0, x1, y1]
@@ -285,6 +310,7 @@ function zonesPrises(s, g) {
   if (s.map === 'insertion') z.push([86, PRES, 250, LOIN], [240, 300, 300, LOIN], [290, 370, 380, LOIN], [360, 440, LOIN, LOIN]);
   if (s.map === 'etroit') z.push([PRES, 162, LOIN, 238]);
   if (s.map === 'pente') z.push([250, 180, 370, 222]);
+  z.routes = z.length; // au-delà : panneaux et piétons
   if (s.obstacle) autour([268, 250], 20);
   for (const b in s.signs) { autour(placePanneau(s, b), 24); if (s.annonce) autour(rot([267, 344], BRAS[b]), 21); }
   for (const p of s.v) if (p.type === 'pieton') { const milieu = p.bras === 'milieu', a = milieu ? 0 : BRAS[p.bras], y = milieu ? 200 : 270; autour(rot([262, y], a), 46); autour(rot([146, y], a), 28); }
@@ -324,6 +350,30 @@ function decor(s, e) {
     seme(8, 24, 20, (x, y) => maison(x, y, 44, 36, ['#a8683f', '#8c5331']));
     seme(170, 14, 14, (x, y) => sapin(x, y, 14));
     seme(90, 9, 9, (x, y) => r() < .4 ? rocher(x, y, 8) : sapin(x, y, 9));
+  } else if (s.env === 'grandeville') {
+    for (let x = -196; x < 600; x += 40) fond += ligne(x, PRES, x, LOIN, 1, '', '', '#a5aebb') + ligne(PRES, x, LOIN, x, 1, '', '', '#a5aebb');
+    seme(60, 32, 46, (x, y) => immeuble(x, y, 60, 50, 38, un(IMMEUBLES), r), 4);
+    seme(20, 36, 28, (x, y) => parking(x, y, r), 4);
+    seme(90, 23, 31, (x, y) => immeuble(x, y, 42, 38, 20, un(IMMEUBLES), r), 4);
+    seme(120, 10, 10, (x, y) => rect(x - 9, y - 9, 18, 18, '#8f7a5f', 'rx="2"') + arbre(x, y, 9));
+  } else if (s.env === 'automne') {
+    for (let i = 0; i < 26; i++) fond += `<ellipse cx="${Math.round(-60 + r() * 520)}" cy="${Math.round(-190 + r() * 780)}" rx="${30 + Math.round(r() * 40)}" ry="${16 + Math.round(r() * 18)}" fill="${un(['#c08d3f', '#dfb96c', '#b98544'])}" opacity=".6"/>`;
+    for (let i = 0; i < 220; i++) fond += feuille(Math.round(-60 + r() * 520), Math.round(-190 + r() * 780), r);
+    const buche = (x, y) => disque(x, y, 4.6, '#7a4d2b') + disque(x, y, 2.8, '#d9b17c');
+    seme(6, 26, 22, (x, y) => maison(x, y, 48, 38, ['#8a5a3a', '#6f452b']));
+    seme(9, 13, 9, (x, y) => ombre(x, y, 9) + buche(x - 7, y + 3) + buche(x, y + 3) + buche(x + 7, y + 3) + buche(x - 3.5, y - 4) + buche(x + 3.5, y - 4));
+    seme(70, 18, 18, (x, y) => arbre(x, y, 17, un(ROUX)));
+    seme(150, 12, 12, (x, y) => arbre(x, y, 11, un(ROUX)));
+    seme(30, 7, 7, (x, y) => disque(x, y + 2, 2.4, '#f5ead8') + `<path d="M${x - 5} ${y} a5 5 0 0 1 10 0 z" fill="#c62f2f"/>` + disque(x - 2, y - 2, .9, '#fff') + disque(x + 2, y - 2, .9, '#fff'));
+  } else if (s.env === 'nuit') {
+    // Lampadaires au bord des trottoirs, là où il n'y a ni route, ni panneau, ni piéton.
+    dessus += '<defs><radialGradient id="lueur"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".5"/><stop offset="1" stop-color="#ffdf8a" stop-opacity="0"/></radialGradient></defs>';
+    const libre = ([x, y]) => !z.some((q, i) => { const bord = i < z.routes ? -e.large : 5; return x > q[0] - bord && x < q[2] + bord && y > q[1] - bord && y < q[3] + bord; });
+    for (const a of [148, 252]) for (const b of [-140, -40, 60, 340, 440, 540]) for (const p of [[a, b], [b, a]]) if (libre(p)) dessus += lampadaire(...p);
+    const jardin = ['#24583f', '#17402f', '#5a6488'];
+    seme(60, 32, 42, (x, y) => immeuble(x, y, 60, 46, 34, un(IMMEUBLES_NUIT), r, jardin), 4);
+    seme(90, 23, 29, (x, y) => immeuble(x, y, 42, 36, 18, un(IMMEUBLES_NUIT), r, jardin), 4);
+    seme(120, 10, 10, (x, y) => arbre(x, y, 10, ['#17402f', '#205540', '#2c6b50']));
   } else if (s.env === 'plage') {
     const cote = x => `M${PRES} ${PRES} H${x} q22 50 0 100 t0 100 t0 100 t0 100 t0 100 t0 100 t0 100 t0 100 H${PRES} Z`;
     fond += `<path d="${cote(92)}" fill="#33b5d9" stroke="#fff" stroke-width="7"/><path d="${cote(52)}" fill="#1d93c2"/>`;
@@ -389,6 +439,7 @@ function personnage(k) {
 }
 const coche = (x, y) => `<g class="ok" transform="translate(${x} ${y})"><circle r="8.5" fill="#16a34a" stroke="#fff" stroke-width="1.5"/>${trait('M-4 0 l3 3 5 -6', '#fff', 2.4)}</g>`;
 
+const PHARE = '<defs><linearGradient id="phare" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe98a" stop-opacity="0"/><stop offset=".25" stop-color="#ffe98a" stop-opacity=".5"/><stop offset="1" stop-color="#ffe98a" stop-opacity="0"/></linearGradient></defs>';
 function vehicule(s, v) {
   if (v.type === 'pieton') {
     const look = LOOKS[Math.floor(graine(s.id)() * LOOKS.length)];
@@ -399,7 +450,9 @@ function vehicule(s, v) {
   const clignotant = cote ? `<g class="cligno">${[-L + 3, L - 3].map(y => disque(cote * (l - 1), y, 3.4, '#ff9d00')).join('')}</g>` : '';
   const fleche = v.type === 'voiture' ? `<g transform="translate(0 5)">${trait(FLECHE[virage], '#0f172a66', 5.4)}${trait(FLECHE[virage], '#fff', 3)}</g>` : '';
   const zone = v.type === 'velo' ? [-13, -26, 44, 52] : [-23, -L - 4, 46, 2 * L + 8];
-  return `<g class="veh" data-id="${v.id}">${rect(...zone, 'transparent')}${CORPS[v.type](v)}${fleche}${clignotant}${coche(0, -L + 2)}</g>`;
+  // Les faisceaux commencent après la ligne d'arrêt (9 devant le véhicule), pour ne pas la ternir.
+  const phares = s.env === 'nuit' ? `<path d="M${7 - l} ${-L - 12} L${-l - 7} ${-L - 48} H${l + 7} L${l - 7} ${-L - 12} Z" fill="url(#phare)" pointer-events="none"/>` : '';
+  return `<g class="veh" data-id="${v.id}">${rect(...zone, 'transparent')}${phares}${CORPS[v.type](v)}${fleche}${clignotant}${coche(0, -L + 2)}</g>`;
 }
 
 const tf = p => `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) rotate(${p[2].toFixed(1)}deg)`;
@@ -407,7 +460,7 @@ const tf = p => `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) rotate(${p
 // Dessine la situation et rend les éléments des véhicules, par identifiant.
 function dessiner(svg, s) {
   const e = ENV[s.env], d = decor(s, e);
-  svg.innerHTML = rect(PRES, PRES, 800, 800, e.sol) + d.fond + routes(s, e) + d.dessus + panneaux(s) + `<g id="layer">${s.v.map(v => vehicule(s, v)).join('')}</g>`;
+  svg.innerHTML = rect(PRES, PRES, 800, 800, e.sol) + d.fond + routes(s, e) + d.dessus + panneaux(s) + (s.env === 'nuit' ? PHARE : '') + `<g id="layer">${s.v.map(v => vehicule(s, v)).join('')}</g>`;
   const els = {};
   for (const v of s.v) { els[v.id] = svg.querySelector(`#layer [data-id="${v.id}"]`); els[v.id].style.transform = tf(chemin(s, v)[0]); }
   return els;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Qui passe ?</title>
-<meta name="description" content="Le jeu qui t’apprend les priorités du code de la route. 90 secondes, 3 vies : touche les véhicules dans l’ordre où ils passent.">
+<meta name="description" content="Le jeu qui t’apprend les priorités du code de la route. 3 vies, de moins en moins de temps : touche les véhicules dans l’ordre où ils passent.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#101a33">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,25 +13,29 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <div id="app" class="surAccueil">
   <header id="hud">
-    <div id="score">0</div>
+    <div class="points"><div id="score">0</div><div id="niveau">Niveau 1</div></div>
+    <div id="bouclier" role="img" aria-label="Bouclier actif">🛡️</div>
     <div id="lives" role="img">❤️❤️❤️</div>
-    <div id="clock">90 s</div>
+    <div id="clock">0:00</div>
     <button id="pauseBtn" class="rondBtn" aria-label="Mettre en pause">⏸</button>
     <button id="mute" class="rondBtn" aria-label="Couper le son">🔊</button>
   </header>
   <div id="tbar"><div id="tfill"></div></div>
+  <div id="adversaire"><span id="aNom"></span><span id="aVies"></span><span id="aNiveau"></span><b id="aScore"></b></div>
   <main id="stage">
     <svg id="svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice"></svg>
     <div id="combo">x2</div>
-    <div id="hint"></div>
     <div id="float"></div>
     <div id="blast"></div>
+    <div id="bonus" role="status"><b></b><span></span></div>
+    <div id="decompte" role="status"></div>
   </main>
+  <div id="consigne"><div id="hint"></div><div id="bref" aria-live="polite"></div></div>
   <section id="choix">
     <p id="question"></p>
     <div id="reponses"><button class="btn sec" id="choix0"></button><button class="btn sec" id="choix1"></button></div>
@@ -51,16 +55,27 @@
   <!-- Accueil -->
   <div class="ov on" id="accueil">
     <h1>QUI PASSE<span class="losange"><b>?</b></span></h1>
-    <p class="accroche">Tu connais tes priorités ?<br>90 secondes pour le prouver.</p>
+    <p class="accroche">Tu connais tes priorités ?<br>3 vies pour le prouver.</p>
     <div id="chal" class="banner"></div>
     <button class="btn geant" id="play">JOUER</button>
+    <button class="btn defi" id="duelBtn">⚔️ DÉFIER UN POTE<small id="duelTxt"></small></button>
+    <section id="duel" aria-label="Défier un pote">
+      <button id="duelX" aria-label="Fermer">✕</button>
+      <h2>DÉFIE UN POTE</h2>
+      <div id="duelCode" aria-label="Code du duel"></div>
+      <p id="duelInfo" aria-live="polite"></p>
+      <button class="btn" id="duelCopier">COPIER LE CODE</button>
+      <button class="btn sec" id="duelPartager">PARTAGER LE LIEN</button>
+      <button class="btn" id="duelCreer">CRÉER UN DUEL</button>
+      <textarea id="duelLien" rows="2" readonly aria-label="Lien du duel"></textarea>
+      <label for="codeIn">Tu as reçu un code ?</label>
+      <div class="codebox"><input id="codeIn" placeholder="Colle-le ici" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="duelRejoindre">C’EST PARTI</button></div>
+      <p id="duelMsg" role="alert"></p>
+      <button class="btn sec" id="duelRobot">🤖 S’ENTRAÎNER CONTRE LE ROBOT</button>
+    </section>
     <button class="carteJour" id="defiJour"><span class="flamme">🔥<b id="serie">0</b></span><span><b>Défi du jour</b><small id="jourTxt"></small></span></button>
     <button class="btn sec" id="tutoBtn">Comment jouer</button>
     <div id="record"></div>
-    <div class="codebox">
-      <input id="codeIn" aria-label="Code défi" placeholder="Code défi d’un pote" inputmode="text" autocomplete="off">
-      <button id="codeBtn">OK</button>
-    </div>
     <div class="small">Prototype. Règles à faire valider par un moniteur.</div>
   </div>
 
@@ -74,26 +89,61 @@
   </div>
 
   <div class="ov" id="pause">
-    <h2>Pause</h2>
+    <h2 id="pauseTitre">Pause</h2>
+    <p id="pauseTxt"></p>
     <button class="btn" id="reprendre">REPRENDRE</button>
     <button class="btn sec" id="quitter">ACCUEIL</button>
   </div>
 
   <!-- Fin de partie -->
   <div class="ov" id="over">
+    <svg id="fissures" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div id="couronne" aria-hidden="true"><svg viewBox="0 0 200 140">
+      <defs><linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".45" stop-color="#ffcf1f"/><stop offset="1" stop-color="#e08a00"/></linearGradient></defs>
+      <path d="M22 112 L10 38 L58 72 L100 14 L142 72 L190 38 L178 112 Z" fill="url(#or)" stroke="#9a5b00" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M34 104 L27 62 L60 85 L100 32" fill="none" stroke="#fffbe0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+      <rect x="18" y="106" width="164" height="26" rx="9" fill="url(#or)" stroke="#9a5b00" stroke-width="5"/>
+      <g stroke="#7a3d00" stroke-width="2.5"><circle cx="10" cy="34" r="9" fill="#38bdf8"/><circle cx="100" cy="13" r="11" fill="#ff4d57"/><circle cx="190" cy="34" r="9" fill="#38bdf8"/><circle cx="60" cy="119" r="7" fill="#2ee06f"/><circle cx="100" cy="119" r="8" fill="#ff4d57"/><circle cx="140" cy="119" r="7" fill="#2ee06f"/></g>
+    </svg></div>
     <div id="overTitre"></div>
     <p id="oSous"></p>
+    <div id="oCouronnes"></div>
+    <div id="oDuel"><div><small>Toi</small><b id="oMoi"></b><span id="oMoiPlus"></span></div><i>VS</i><div><small id="oLuiNom"></small><b id="oLui"></b><span id="oLuiPlus"></span></div></div>
+    <div id="oSerie"></div>
     <div class="scoreFin"><span id="oScore">0</span> <small>points</small></div>
+    <div id="oBilan"></div>
     <div id="oBest"></div>
     <div id="oVs" class="banner"></div>
     <div id="oRegle"></div>
+    <p id="oAttente" role="status"></p>
     <button class="btn" id="again">REJOUER</button>
-    <div class="duo"><button class="btn sec" id="home">ACCUEIL</button><button class="btn sec" id="share">DÉFIER</button></div>
+    <button class="btn" id="revanche">REVANCHE</button>
+    <div class="duo"><button class="btn sec" id="home">ACCUEIL</button><button class="btn sec" id="share">PARTAGER MON SCORE</button></div>
     <textarea id="shareTxt" rows="3" readonly aria-label="Message de défi"></textarea>
   </div>
+
+  <!-- Bombe du duel perdu -->
+  <div id="bombe" role="img" aria-label="Une bombe explose">
+    <div id="rouge"></div>
+    <svg id="bombeDessin" viewBox="0 0 240 260">
+      <defs><radialGradient id="fonte" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#8391ab"/><stop offset=".3" stop-color="#36415a"/><stop offset=".75" stop-color="#121826"/><stop offset="1" stop-color="#04060c"/></radialGradient></defs>
+      <ellipse cx="112" cy="250" rx="70" ry="8" fill="#0008"/>
+      <path d="M160 86 C176 44 206 62 206 24" fill="none" stroke="#5b4630" stroke-width="5" opacity=".45"/>
+      <path id="meche" d="M160 86 C176 44 206 62 206 24" fill="none" stroke="#f3e2bd" stroke-width="9" stroke-linecap="round"/>
+      <rect x="134" y="66" width="46" height="34" rx="7" transform="rotate(38 157 83)" fill="#2b3448" stroke="#04060c" stroke-width="4"/>
+      <circle cx="112" cy="160" r="86" fill="url(#fonte)" stroke="#04060c" stroke-width="5"/>
+      <ellipse cx="78" cy="118" rx="25" ry="14" transform="rotate(-38 78 118)" fill="#fff" opacity=".65"/>
+      <g fill="#f8fafc"><path d="M72 150 l26 13 l-26 13 z M152 150 l-26 13 l26 13 z"/><path d="M80 203 q32 -24 64 0" fill="none" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"/></g>
+      <g id="etincelle"><polygon points="0,-24 5,-7 22,-10 9,2 17,18 0,9 -17,18 -9,2 -22,-10 -5,-7" fill="#ff8a1c"/><polygon points="0,-14 3,-4 13,-6 5,1 10,11 0,5 -10,11 -5,1 -13,-6 -3,-4" fill="#fff7c2"/></g>
+    </svg>
+    <div id="eclair"></div>
+  </div>
+  <canvas id="feu" aria-hidden="true"></canvas>
 </div>
-<script src="js/scenes.js"></script>
-<script src="js/dessin.js"></script>
-<script src="js/jeu.js"></script>
+<script src="js/scenes.js?v=4"></script>
+<script src="js/dessin.js?v=4"></script>
+<script src="js/jeu.js?v=4"></script>
+<script src="js/relais.js?v=4"></script>
+<script src="js/duel.js?v=4"></script>
 </body>
 </html>

@@ -10,15 +10,32 @@ button{cursor:pointer;touch-action:manipulation}
 
 /* Bandeau de jeu */
 #hud{display:flex;align-items:center;gap:8px;padding:4px 6px 4px 14px;font-weight:800;min-height:52px}
-#score{font-size:26px;flex:1;font-variant-numeric:tabular-nums}
-#lives{font-size:18px;letter-spacing:-1px;white-space:nowrap}
+.points{flex:1;min-width:0}
+#score{font-size:23px;line-height:1.05;font-variant-numeric:tabular-nums;width:max-content;transform-origin:0 50%}
+#niveau{font-size:13px;line-height:1.1;color:var(--jaune);white-space:nowrap}
+#bouclier{display:none;font-size:20px}
+#bouclier.on{display:block;animation:apparait .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes apparait{from{transform:scale(0)}}
+#lives{font-size:16px;letter-spacing:-2px;white-space:nowrap}
+@media (max-width:379px){#hud{gap:5px;padding-left:10px}}
 #clock{font-size:17px;min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
 .rondBtn{width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--clair);font-size:20px;padding:0}
 #hud .rondBtn+.rondBtn{margin-left:-8px}
 #tbar{height:8px;background:var(--nuit2)}
 #tfill{height:100%;width:100%;background:#22c55e;transform-origin:0 0}
 #tfill.low{background:var(--rouge)}
-.surAccueil #hud,.surAccueil #tbar,.surAccueil #combo,.surAccueil #hint{display:none}
+#tbar.urgent{animation:bat .25s ease-in-out infinite alternate}
+@keyframes bat{to{transform:scaleY(1.9);filter:brightness(1.35)}}
+/* Barre adverse */
+#adversaire{display:none;align-items:center;gap:8px;height:36px;padding:0 14px;background:#3b1d6e;font-size:14px;font-weight:600;white-space:nowrap}
+.enDuel #adversaire{display:flex}
+#aVies{font-size:13px;letter-spacing:-1.5px}
+#aNiveau{color:#d6c6f5;font-size:13px}
+#aScore{margin-left:auto;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+#adversaire.coupe{background:#92400e}
+#adversaire.coupe :not(#aScore){display:none}
+#adversaire.coupe #aScore{margin:auto;font-size:15px}
+.surAccueil #hud,.surAccueil #tbar,.surAccueil #combo,.surAccueil #consigne,.surAccueil #adversaire{display:none}
 
 /* Plateau */
 #stage{position:relative;flex:1;min-height:0;overflow:hidden}
@@ -44,13 +61,28 @@ button{cursor:pointer;touch-action:manipulation}
 @keyframes marche{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
 #combo{position:absolute;left:12px;top:12px;font-size:20px;font-weight:800;background:var(--jaune);color:var(--nuit);padding:4px 12px;border-radius:99px;opacity:0;transition:opacity .2s}
 #combo.on{opacity:1}
-#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--b));background:#101a33d9;color:#fff;font-size:14px;font-weight:600;padding:8px 14px;border-radius:99px;white-space:nowrap;pointer-events:none}
-#hint:empty{display:none}
+.onde{position:absolute;width:76px;height:76px;margin:-38px;border-radius:50%;border:5px solid #fff;pointer-events:none;opacity:0}
+/* Annonces */
+#bonus{position:absolute;left:12px;right:12px;top:10px;margin:auto;width:max-content;max-width:calc(100% - 24px);display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 20px 9px;border-radius:16px;background:var(--jaune);border:3px solid #fff;color:var(--nuit);text-align:center;font-weight:800;pointer-events:none;opacity:0;z-index:3;box-shadow:0 6px 18px #0007}
+#bonus b{font-size:23px;line-height:1.1}
+#bonus span{font-size:16px;font-weight:600;line-height:1.2}
+#bonus span:empty{display:none}
+#decompte{position:absolute;inset:0;display:none;place-items:center;background:#101a3399;font-size:clamp(70px,25vw,130px);font-weight:800;letter-spacing:-3px;color:var(--jaune);-webkit-text-stroke:10px var(--nuit);paint-order:stroke fill;pointer-events:none;z-index:4}
+#decompte.on{display:grid}
+#decompte.mot{font-size:clamp(50px,17vw,84px);letter-spacing:-1px}
+/* Consigne, puis courte explication : place réservée sous le plateau */
+#consigne{position:relative;height:calc(40px + var(--b));font-size:15px;font-weight:600;line-height:1.15;text-align:center}
+#hint,#bref{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:0 10px var(--b)}
+#hint{color:var(--doux)}
+#bref{background:#14532d;color:#fff;opacity:0;transition:opacity .2s}
+#bref.on{opacity:1}
 #float{position:absolute;left:0;right:0;top:38%;text-align:center;font-size:44px;font-weight:800;color:var(--jaune);-webkit-text-stroke:6px var(--nuit);paint-order:stroke fill;pointer-events:none;opacity:0}
 
 /* Question à deux réponses */
 #choix{display:none;padding:14px 14px calc(14px + var(--b))}
 #choix.on{display:block}
+#app:has(#choix.on) #consigne{height:40px}
+#app:has(#choix.on) :is(#hint,#bref){padding-bottom:0}
 #question{margin:0 0 12px;font-size:18px;font-weight:600;line-height:1.3;text-align:center;color:#fff}
 #reponses{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #reponses .btn{min-width:0;padding:10px 8px;min-height:64px;font-size:17px;line-height:1.2}
@@ -91,6 +123,11 @@ h2{font-size:34px;font-weight:800;line-height:1.1}
 p{line-height:1.45;color:var(--doux);font-size:17px}
 .btn{border:0;border-radius:16px;padding:15px 22px;min-height:48px;font-weight:800;font-size:19px;background:var(--jaune);color:var(--nuit);box-shadow:0 5px 0 #a77f00;width:100%;max-width:320px}
 .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a77f00}
+button:not(.btn):active{transform:scale(.94)}
+.btn:disabled{opacity:.55}
+.btn.defi{background:#7c3aed;color:#fff;box-shadow:0 5px 0 #4c1d95}
+.btn.defi:active{box-shadow:0 2px 0 #4c1d95}
+.btn small{display:block;font-size:13.5px;font-weight:600;color:#e6dbff;margin-top:1px}
 .btn.sec{background:var(--nuit3);color:#fff;box-shadow:0 5px 0 #182345}
 .btn.sec:active{box-shadow:0 2px 0 #182345}
 button:focus-visible,input:focus-visible{outline:3px solid #7cc7ff;outline-offset:2px}
@@ -111,12 +148,27 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 .carteJour small{display:block;color:var(--doux);font-size:14px;margin-top:2px}
 .flamme{font-size:26px;display:flex;align-items:center;gap:4px}
 .flamme b{font-size:22px;color:#ffb27a}
+/* Salon du duel, ouvert sur l'accueil */
+#duel{display:none;position:relative;flex-direction:column;align-items:center;gap:11px;width:100%;max-width:350px;background:var(--nuit);border:3px solid #7c3aed;border-radius:22px;padding:16px 14px}
+#accueil.duelOuvert{background:#101a33a6}
+#accueil.duelOuvert>*{display:none}
+#accueil.duelOuvert>#duel{display:flex}
+#duel h2{font-size:24px;line-height:44px;margin-top:-6px}
+#duel .btn{font-size:17px;padding:10px 12px;min-height:50px}
+#duel #duelRobot{font-size:14.5px;padding:10px 4px}
+#duel label{font-weight:600;margin-top:4px;padding-top:12px;border-top:2px solid var(--nuit3);width:100%}
+#duelX{position:absolute;top:8px;right:8px;width:46px;height:46px;border:0;border-radius:50%;background:var(--nuit3);color:#fff;font-size:18px;font-weight:800}
+#duelCode{font-size:clamp(38px,12.5vw,50px);line-height:1.15;font-weight:800;letter-spacing:4px;padding-left:4px;color:var(--jaune);user-select:text;-webkit-user-select:text}
+#duelInfo{color:#fff;font-size:16px;line-height:1.3;min-height:42px}
+#duelMsg{color:#ffb27a;font-weight:600;font-size:15px;line-height:1.25}
+#duelMsg:empty,#duelCreer,#duel.cherche :is(#duelCopier,#duelPartager),#duel.echec :is(#duelCopier,#duelPartager,#duelCode,#duelLien){display:none}
+#duel.echec #duelCreer{display:block}
 #record{font-weight:600;color:var(--jaune);background:#101a33cc;padding:4px 14px;border-radius:99px}
 #record:empty{display:none}
-.codebox{display:flex;gap:8px}
-.codebox input{border-radius:12px;border:2px solid var(--nuit3);background:#101a33cc;color:#fff;padding:0 10px;height:44px;font-weight:600;font-size:16px;width:200px;text-align:center;user-select:text;-webkit-user-select:text}
+.codebox{display:flex;gap:8px;width:100%}
+.codebox input{border-radius:12px;border:2px solid var(--nuit3);background:#101a33cc;color:#fff;padding:0 8px;height:48px;font-weight:600;font-size:16px;flex:1;min-width:0;text-align:center;user-select:text;-webkit-user-select:text}
 .codebox input::placeholder{color:#a9b5d0}
-.codebox button{border:0;border-radius:12px;background:var(--nuit3);color:#fff;font-weight:600;font-size:16px;width:52px;height:44px}
+.codebox button{border:0;border-radius:12px;background:var(--jaune);color:var(--nuit);font-weight:800;font-size:15px;padding:0 12px;height:48px;white-space:nowrap}
 
 /* Vie perdue */
 #cExpl{color:#fff;font-size:19px;max-width:340px}
@@ -124,14 +176,53 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 
 /* Fin de partie */
 #over{background:radial-gradient(circle at 50% 22%,#5a0f17,#16060b 62%);gap:12px}
-#over.temps{background:radial-gradient(circle at 50% 22%,#1f3a78,#0a1020 62%)}
 #overTitre{font-size:clamp(64px,24vw,120px);line-height:.86;font-weight:800;letter-spacing:-2px;color:#ff4346;text-shadow:0 5px 0 #000a;animation:tombe .55s cubic-bezier(.2,1.5,.4,1)}
-#over.temps #overTitre{font-size:clamp(50px,18vw,92px);color:var(--jaune)}
 @keyframes tombe{from{transform:scale(2.6);opacity:0}}
 #oSous{color:#fff;font-size:20px;font-weight:600}
 .scoreFin{font-size:46px;font-weight:800;line-height:1}
 .scoreFin small{font-size:18px;font-weight:600;color:var(--doux)}
+#oBilan{font-weight:600;color:#fff}
 #oBest{font-weight:600;color:var(--jaune)}
+/* Fin de duel */
+#over :is(#couronne,#fissures,#oCouronnes,#oDuel,#oSerie,#oAttente,#revanche),#over.duelFin :is(.scoreFin,#oBilan,#oBest,#oVs,#again,#share){display:none}
+#over.duelFin :is(#oSerie,#oAttente){display:block}
+#over.duelFin #oDuel{display:grid}
+#over.duelFin #revanche{display:block}
+#over.duelFin .duo{grid-template-columns:1fr}
+#over.duelFin #overTitre{font-size:clamp(50px,17.5vw,94px);line-height:.95;white-space:nowrap}
+#over.victoire{background:radial-gradient(circle at 50% 24%,#ffd84d55,#0000 46%),radial-gradient(circle at 50% 24%,#8a5a00,#2a1a52 48%,#0d1330 85%)}
+#over.victoire #overTitre{color:var(--jaune);text-shadow:0 5px 0 #8a4b00,0 10px 22px #000a}
+#over.victoire #couronne{display:block;width:min(46vw,190px);filter:drop-shadow(0 10px 14px #0009);position:relative}
+#over.victoire::before{content:"";position:absolute;inset:0;background:repeating-conic-gradient(from var(--tour) at 50% 24%,#ffd84d22 0 9deg,#0000 9deg 18deg);-webkit-mask:radial-gradient(circle at 50% 24%,#000,#0000 75%);mask:radial-gradient(circle at 50% 24%,#000,#0000 75%);animation:rayons 40s linear infinite;pointer-events:none}
+#over.victoire>*{position:relative}
+@property --tour{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes rayons{to{--tour:360deg}}
+#oCouronnes{font-size:38px;line-height:1.1;font-weight:800;color:var(--jaune);gap:4px}
+#over.victoire #oCouronnes:not(:empty){display:flex}
+#oCouronnes span{display:inline-block}
+#over.defaite{background:radial-gradient(circle at 50% 45%,#7a2408,#2b0d08 45%,#0a0506 80%)}
+#over.defaite #fissures{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#over.defaite>*{position:relative}
+#over:is(.egalite,.arret){background:radial-gradient(circle at 50% 22%,#1f3a78,#0a1020 62%)}
+#over:is(.egalite,.arret) #overTitre{color:#fff}
+#over.arret #overTitre{font-size:clamp(38px,12vw,64px)}
+#oDuel{grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;width:100%;max-width:340px;background:#0006;border-radius:16px;padding:10px 8px}
+#oDuel small,#oDuel span{display:block;font-weight:600;font-size:14px;color:var(--doux)}
+#oDuel b{display:block;font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}
+#oDuel i{font-style:normal;font-weight:800;color:#fff9}
+#oSerie{font-weight:600;color:#fff;font-size:16px}
+#oAttente{color:var(--jaune);font-weight:600;min-height:24px}
+#oRegle:empty{display:none}
+#revanche.appel{animation:arrive .1s .5s both,appel .6s ease-in-out infinite alternate!important}
+@keyframes appel{to{box-shadow:0 5px 0 #a77f00,0 0 0 7px #ffcf1f73}}
+/* Bombe */
+#bombe{position:absolute;inset:0;z-index:7;display:none;place-items:center;background:#05070dcc;overflow:hidden}
+#bombe.on{display:grid}
+#bombe>div{position:absolute;inset:0;opacity:0;pointer-events:none}
+#rouge{background:radial-gradient(circle,#ff2b1000 20%,#ff2b10 100%)}
+#eclair{background:#fffdf0}
+#bombeDessin{width:min(74vw,330px);overflow:visible;filter:drop-shadow(0 16px 22px #000c)}
+#feu{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
 #oRegle{background:#ffffff14;border-radius:14px;padding:12px 14px;max-width:340px;width:100%;text-align:left;font-size:15px;line-height:1.4;color:#f1f5f9}
 #oRegle b{display:block;color:var(--jaune);margin-bottom:3px}
 #over .btn{animation:arrive .1s .5s both}
@@ -140,6 +231,6 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 .duo .btn{font-size:16px;padding:12px 6px}
 textarea{display:none;width:100%;max-width:340px;border-radius:12px;background:#ffffff1c;color:#fff;border:0;padding:10px;font-size:14px;resize:none;user-select:text;-webkit-user-select:text}
 textarea.on{display:block}
-@media (max-height:700px){#over{gap:9px;padding-top:calc(12px + var(--h));padding-bottom:calc(14px + var(--b))}#overTitre{font-size:min(22vw,84px)}#over.temps #overTitre{font-size:min(17vw,70px)}#oSous{font-size:18px}.scoreFin{font-size:38px}#over .banner{padding:7px 12px}#oRegle{padding:9px 12px;font-size:14px}}
+@media (max-height:700px){#over{gap:9px;padding-top:calc(12px + var(--h));padding-bottom:calc(14px + var(--b))}#overTitre{font-size:min(22vw,84px)}#over.victoire #couronne{width:128px}#oCouronnes{font-size:30px}#oSous{font-size:18px}.scoreFin{font-size:38px}#over .banner{padding:7px 12px}#oRegle{padding:9px 12px;font-size:14px}}
 @media (max-height:600px){.small{display:none}.ov{gap:9px}}
-@media (prefers-reduced-motion:reduce){.losange,#main,#overTitre,.halo{animation:none}}
+@media (prefers-reduced-motion:reduce){.losange,#main,#overTitre,.halo,#tbar.urgent,#bouclier.on,#over.victoire::before{animation:none}#revanche.appel{animation:arrive .1s .5s both!important}}
