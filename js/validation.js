@@ -97,7 +97,7 @@ $('vMonter').onclick = () => ajouter(Jeu.seuil(S.niveau) - S.score);
   S.valid = options(); const j = Jeu.defi.aujourdhui(); Jeu.defi.lancer(j - Jeu.defi.rangDe(j) + i); barre(); // rien n'est enregistré
 })));
 for (const [cle, jeu] of Object.entries(Jeu.manches.JEUX)) $('vManches').append(pastille(jeu.titre, () => { preparer({ ...options(), infini: true }); S.erreurs = []; Jeu.manches.lancer(ouvrir, cle); }));
-for (const [n, nom] of [[2, '🥉'], [4, '🥈'], [7, '🥇']]) $('vMedailles').append(pastille(nom, () => Jeu.defi.apercu(n)));
+for (const [n, , nom] of [...Jeu.defi.MEDAILLES].reverse()) $('vMedailles').append(pastille(nom, () => Jeu.defi.apercu(n)));
 $('vPieces').onclick = () => { Jeu.garage.donner(50000); $('vPieces').textContent = `+50 000 🪙 (${QP.garage.pieces().toLocaleString('fr-FR')})`; };
 // Toutes les infractions, l'une après l'autre, temps arrêté ; et une partie où Zigzag est là dès la première situation.
 $('vInfractions').onclick = () => { preparer({ fige: true, infini: true, reponse: true }); S.score = 0; S.mode = 'infraction'; S.seq = [...INFRACTIONS.FAITES, ...QP.modes.calculees()]; barre(); Jeu.suivante(); };

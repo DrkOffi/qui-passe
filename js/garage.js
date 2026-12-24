@@ -4,14 +4,17 @@
 (() => {
 const { $, S, SC, lire, garder, note } = Jeu;
 const PAR_1000 = 100;
-// 11 couleurs et 10 tags de plus le 24/12/2026. Ni jaune ni violet, et un vert foncé : les autres voitures sont jaune, vert clair et violette.
+// Le 24/12/2026 : 29 couleurs, 27 tags, 11 clignotants. Ni jaune ni violet ; les verts sont fluo, menthe, kaki ou forêt : les autres voitures sont jaune, vert moyen et violette.
 const RAYONS = {
   forme: { nom: 'Véhicules', objets: [['citadine', 'Citadine', 0], ['trottinette', 'Trottinette', 1500], ['scooter', 'Scooter', 2000], ['traineau', 'Traîneau', 1000], ['sport', 'Sportive', 10000], ['moto', 'Moto', 4000], ['cabriolet', 'Cabriolet', 5000], ['pickup', 'Pick-up', 6000], ['van', 'Van', 7000], ['camion', 'Camion', 8000], ['bus', 'Bus', 9000]] },
-  couleur: { nom: 'Couleurs', objets: [['#2f7df6', 'Bleu', 0], ['#e02424', 'Rouge', 3000], ['#ff7a1a', 'Orange', 3000], ['#ff5fa8', 'Rose', 3000], ['#14b8c4', 'Turquoise', 4000], ['#f1f5f9', 'Blanc', 5000], ['#232a3a', 'Noir', 5000], ['#d4a017', 'Or', 15000],
-    ['#17702f', 'Vert', 3000], ['#8fd3ff', 'Ciel', 3500], ['#ff8577', 'Corail', 3500], ['#1e3a8a', 'Marine', 4000], ['#d9c3a0', 'Sable', 4000], ['#6b3f22', 'Chocolat', 4500], ['#7f1d2d', 'Bordeaux', 5500], ['#e6199b', 'Fuchsia', 6000], ['#0f5e6e', 'Pétrole', 7000], ['#a9b4c4', 'Argent', 9000], ['#b8652a', 'Cuivre', 11000]] },
+  couleur: { nom: 'Couleurs', objets: [['#2f7df6', 'Bleu', 0], ['#5dff2e', 'Vert fluo', 3000], ['#17702f', 'Vert forêt', 3000], ['#e02424', 'Rouge', 3000], ['#ff7a1a', 'Orange', 3000], ['#ff5fa8', 'Rose', 3000], ['#14b8c4', 'Turquoise', 4000], ['#f1f5f9', 'Blanc', 5000], ['#232a3a', 'Noir', 5000], ['#d4a017', 'Or', 15000],
+    ['#8fd3ff', 'Ciel', 3500], ['#ff8577', 'Corail', 3500], ['#1e3a8a', 'Marine', 4000], ['#d9c3a0', 'Sable', 4000], ['#6b3f22', 'Chocolat', 4500], ['#7f1d2d', 'Bordeaux', 5500], ['#e6199b', 'Fuchsia', 6000], ['#0f5e6e', 'Pétrole', 7000], ['#a9b4c4', 'Argent', 9000], ['#b8652a', 'Cuivre', 11000],
+    ['#9df5cf', 'Menthe', 3500], ['#73783a', 'Kaki', 3500], ['#ffc08a', 'Abricot', 4000], ['#6b7280', 'Gris', 4000], ['#ffc9de', 'Dragée', 4500], ['#cbbcff', 'Lavande', 4500], ['#a8432a', 'Brique', 5000], ['#19e0ff', 'Cyan', 6000], ['#b0003a', 'Rubis', 8000]] },
   tag: { nom: 'Tags', objets: [['aucun', 'Aucun', 0], ['bandes', 'Bandes', 4000], ['etoile', 'Étoile', 4000], ['coeur', 'Cœur', 4000], ['eclair', 'Éclair', 6000], ['damier', 'Damier', 8000], ['flammes', 'Flammes', 10000], ['graffiti', 'Graffiti', 12000],
-    ['sourire', 'Sourire', 3000], ['fleur', 'Fleur', 3000], ['patte', 'Patte', 3500], ['musique', 'Musique', 5000], ['numero', 'Numéro 7', 5000], ['flocon', 'Flocon', 5500], ['fantome', 'Fantôme', 7000], ['crane', 'Crâne', 9000], ['diamant', 'Diamant', 11000], ['couronne', 'Couronne', 14000]] },
-  cligno: { nom: 'Clignotants', objets: [['rond', 'Ronds', 0], ['double', 'Doubles', 4000], ['fleche', 'Flèches', 4000], ['etoile', 'Étoiles', 6000], ['defilant', 'Défilants', 10000]] }
+    ['sourire', 'Sourire', 3000], ['fleur', 'Fleur', 3000], ['patte', 'Patte', 3500], ['musique', 'Musique', 5000], ['numero', 'Numéro 7', 5000], ['flocon', 'Flocon', 5500], ['fantome', 'Fantôme', 7000], ['crane', 'Crâne', 9000], ['diamant', 'Diamant', 11000], ['couronne', 'Couronne', 14000],
+    ['soleil', 'Soleil', 3000], ['lune', 'Lune', 3500], ['trefle', 'Trèfle', 3500], ['cible', 'Cible', 4500], ['de', 'Dé', 5000], ['pizza', 'Pizza', 6000], ['champignon', 'Champignon', 6500], ['manette', 'Manette', 8000], ['planete', 'Planète', 10000], ['fusee', 'Fusée', 13000]] },
+  cligno: { nom: 'Clignotants', objets: [['rond', 'Ronds', 0], ['double', 'Doubles', 4000], ['fleche', 'Flèches', 4000], ['etoile', 'Étoiles', 6000], ['defilant', 'Défilants', 10000],
+    ['barre', 'Barres', 3000], ['losange', 'Losanges', 3500], ['coeur', 'Cœurs', 5000], ['eclair', 'Éclairs', 7000], ['chevron', 'Chevrons', 9000], ['vague', 'Vagues', 12000]] }
 };
 for (const r of Object.values(RAYONS)) r.objets.sort((a, b) => a[2] - b[2]); // du moins cher au plus cher
 const ecrire = n => n.toLocaleString('fr-FR'); // 10 000
@@ -65,7 +68,7 @@ function afficher() {
   $('gObjets').replaceChildren(...RAYONS[rayon].objets.map(([x, nom, prix]) => {
     const b = document.createElement('button'), moi = g.aMoi(rayon, x);
     b.setAttribute('aria-pressed', x === id); b.dataset.id = x;
-    b.innerHTML = image({ ...essai, [rayon]: x }) + '<span></span><small></small>';
+    b.innerHTML = image({ ...essai, [rayon]: x }, rayon === 'cligno' ? '-3 -34 26 26' : undefined) + '<span></span><small></small>';
     b.children[1].textContent = nom; b.children[2].textContent = g.p[rayon] === x ? '✓ choisi' : moi ? 'à toi' : `🪙 ${ecrire(prix)}`;
     b.onclick = () => { essai = { ...essai, [rayon]: x }; message = ''; if (garage().aMoi(rayon, x)) porter(); afficher(); };
     return b;

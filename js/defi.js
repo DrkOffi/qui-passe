@@ -1,9 +1,9 @@
 /* Défi du jour (23/12/2026) : 10 épreuves de plus en plus dures, les mêmes pour tous, un seul essai.
-   Réussi si on les finit avec au moins une vie. Un joker par semaine, jamais reporté. Médaille de la semaine : 2, 4 ou 7 victoires d'affilée.
+   Réussi si on les finit avec au moins une vie. Un joker par semaine, jamais reporté. Médailles à 5, 10 et 20 victoires d'affilée, d'une semaine à l'autre.
    Mémoire `quipasse_jours` : { faits: { numéro du jour: [1 réussi | 0 raté, bonnes réponses, points] }, cours: partie commencée }. */
 (() => {
 const { $, S, SC, lire, garder, rng, melange } = Jeu;
-const EPREUVES = 10, MEDAILLES = [[7, 'or', '🥇'], [4, 'argent', '🥈'], [2, 'bronze', '🥉']];
+const EPREUVES = 10, MEDAILLES = [[20, 'or', '🥇'], [10, 'argent', '🥈'], [5, 'bronze', '🥉']];
 
 /* ---------- Jours : numéro depuis 1970, semaine du lundi au dimanche ---------- */
 const aujourdhui = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
@@ -45,22 +45,19 @@ function memoire() {
   const faits = {}; for (const [j, f] of Object.entries(m?.faits || {})) if (Number.isInteger(+j) && Array.isArray(f)) faits[j] = f;
   return { faits, cours: m?.cours?.j === aujourdhui() && !faits[m.cours.j] ? m.cours : null };
 }
-const medailleDe = n => MEDAILLES.find(([min]) => n >= min) || null;
 // Rejoue tout l'historique : victoires d'affilée, joker, médailles. Un jour couvert par le joker ne compte pas comme une victoire.
 function bilan(faits, auj) {
   const jours = Object.keys(faits).map(Number).filter(j => j <= auj), debut = Math.min(auj - rangDe(auj), ...jours);
-  const b = { serie: 0, record: 0, joker: true, or: 0, argent: 0, bronze: 0, semaine: [], suite: 0, meilleure: 0 };
-  const cloturer = () => { const m = medailleDe(b.meilleure); if (m) b[m[1]]++; };
+  const b = { serie: 0, record: 0, joker: true, or: 0, argent: 0, bronze: 0, semaine: [] };
   for (let j = debut - rangDe(debut); j <= auj; j++) {
-    if (!rangDe(j)) { cloturer(); Object.assign(b, { joker: true, suite: 0, meilleure: 0, semaine: [] }); }
+    if (!rangDe(j)) Object.assign(b, { joker: true, semaine: [] });
     const f = faits[j];
-    if (f?.[0]) { b.serie++; b.suite++; b.semaine.push('gagne'); }
+    if (f?.[0]) { b.serie++; b.semaine.push('gagne'); for (const [min, nom] of MEDAILLES) if (b.serie === min) b[nom]++; }
     else if (j === auj && !f) b.semaine.push('jour');
     else if (b.joker && b.serie) { b.joker = false; b.semaine.push('joker'); }
-    else { b.serie = b.suite = 0; b.semaine.push(f ? 'rate' : 'vide'); }
-    b.record = Math.max(b.record, b.serie); b.meilleure = Math.max(b.meilleure, b.suite);
+    else { b.serie = 0; b.semaine.push(f ? 'rate' : 'vide'); }
+    b.record = Math.max(b.record, b.serie);
   }
-  cloturer();
   return b;
 }
 
@@ -98,8 +95,8 @@ function afficher(b, { titre, sous, medaille = '', regle = false, action, partag
   texte('jSerie', `🔥 ${pluriel(b.serie, 'victoire')} d’affilée${b.record > b.serie ? ` · record ${b.record}` : ''}`);
   texte('jJoker', b.joker ? '🃏 Joker de la semaine disponible' : '🃏 Joker de la semaine utilisé');
   $('jPaliers').replaceChildren(...[...MEDAILLES].reverse().map(([min, nom, signe]) => {
-    const e = document.createElement('li'); e.classList.toggle('gagnee', b.meilleure >= min);
-    e.append(Object.assign(document.createElement('b'), { textContent: signe }), Object.assign(document.createElement('span'), { textContent: `${min} d’affilée` }), Object.assign(document.createElement('small'), { textContent: b[nom] > 1 ? `gagnée ${b[nom]} fois` : b[nom] ? 'gagnée' : b.meilleure >= min ? 'dépassée' : 'pas encore' }));
+    const e = document.createElement('li'); e.classList.toggle('gagnee', b[nom] > 0);
+    e.append(Object.assign(document.createElement('b'), { textContent: signe }), Object.assign(document.createElement('span'), { textContent: `${min} d’affilée` }), Object.assign(document.createElement('small'), { textContent: b[nom] > 1 ? `gagnée ${b[nom]} fois` : b[nom] ? 'gagnée' : `encore ${min - b.serie}` }));
     return e;
   }));
   $('jRegle').style.display = regle ? '' : 'none';
@@ -120,7 +117,7 @@ function ouvrir() {
 function finir(gagne = S.lives > 0) {
   Jeu.stopper(); S.phase = 'over';
   const j = S.defi.jour, essai = !!S.valid, { faits } = memoire(), f = [gagne ? 1 : 0, S.reussies, S.score];
-  const b = bilan(essai ? { ...faits, [j]: f } : faits, j), m = gagne && MEDAILLES.find(([min]) => b.suite === min && b.meilleure === min);
+  const b = bilan(essai ? { ...faits, [j]: f } : faits, j), m = gagne && MEDAILLES.find(([min]) => b.serie === min);
   resultat(b, f, m, essai);
 }
 function resultat(b, f, m, essai) {
@@ -148,7 +145,7 @@ function apercu(min) {
   Jeu.stopper(); S.phase = 'over'; S.defi = null;
   resultat(bilan(faits, lundi + min - 1), [1, 10, 4200], MEDAILLES.find(m => m[0] === min), true);
 }
-Jeu.defi = { EPREUVES, limite, noter, finir, carte, lancer, apercu, aujourdhui, rangDe };
+Jeu.defi = { EPREUVES, MEDAILLES, limite, noter, finir, carte, lancer, apercu, aujourdhui, rangDe };
 carte(); // l'accueil s'est affiché avant que ce fichier soit chargé
 QP.defi = { serie, tourner, bilan, memoire, aujourdhui, ouvrir, lancer };
 })();

@@ -436,8 +436,9 @@ function bandeau() {
   $('score').textContent = S.score; $('score').style.fontSize = [23, 19, 16, 13.5][Math.min(3, Math.max(0, String(S.score).length - 4))] + 'px'; // 5 vies tiennent à côté
   $('niveau').textContent = S.mode ? Jeu.modes.MODES[S.mode].unite(S.score) : S.defi ? `Épreuve ${Math.min(S.n + 1, Jeu.defi.EPREUVES)}/${Jeu.defi.EPREUVES}` : 'Niveau ' + S.niveau;
   const chrono = S.mode === 'chrono', reste = Math.max(0, Math.ceil(S.sTime));
-  $('lives').textContent = chrono ? `⏱️ ${reste}` : coeurs(S.lives); $('app').classList.toggle('enChrono', chrono);
-  $('lives').setAttribute('aria-label', chrono ? `${reste} secondes` : S.lives + (S.lives > 1 ? ' vies' : ' vie'));
+  $('app').classList.toggle('enChrono', chrono); // en chrono, un vrai chronomètre à la place des vies
+  if (chrono) { const c = $('chrono'); c.children[1].textContent = reste; c.children[0].style.setProperty('--part', S.sTime / S.limit); c.classList.toggle('fin', reste <= 10); c.setAttribute('aria-label', `${reste} secondes`); }
+  $('lives').textContent = coeurs(S.lives); $('lives').setAttribute('aria-label', S.lives + (S.lives > 1 ? ' vies' : ' vie'));
   enflammer(); $('combo').textContent = (flambe ? '🔥 x' : 'x') + multi(S.streak); $('combo').classList.toggle('on', !S.mode && multi(S.streak) > 1);
   $('clock').textContent = duree(S.gTime);
   const part = Math.max(0, S.sTime / S.limit);

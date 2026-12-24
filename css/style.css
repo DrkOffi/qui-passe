@@ -15,6 +15,20 @@ button{cursor:pointer;touch-action:manipulation}
 #niveau{font-size:13px;line-height:1.1;color:var(--jaune);white-space:nowrap}
 @keyframes apparait{from{transform:scale(0)}}
 #lives{font-size:16px;letter-spacing:-2px;white-space:nowrap}
+/* Chronomètre du mode Chrono 60 s : cadran qui se vide, secondes à côté. */
+#chrono{display:none;align-items:center;gap:6px;padding:3px 12px 3px 5px;border-radius:99px;background:#fff;color:var(--nuit);line-height:1}
+.enChrono #chrono{display:flex}
+.enChrono #lives,.enChrono #clock{display:none}
+#chrono i{position:relative;box-sizing:border-box;width:34px;height:34px;margin-top:5px;border-radius:50%;border:3px solid var(--nuit);background:conic-gradient(#22c55e calc(var(--part,1)*360deg),#d5dbe8 0)}
+#chrono i::before{content:"";position:absolute;left:50%;top:-8px;width:8px;height:5px;margin-left:-4px;border-radius:2px;background:var(--nuit)}
+#chrono i::after{content:"";position:absolute;left:50%;top:3px;width:3px;height:11px;margin-left:-1.5px;border-radius:2px;background:var(--nuit);transform-origin:50% 100%;transform:rotate(calc(var(--part,1)*360deg))}
+#chrono b{font-size:27px;font-weight:800;min-width:33px;text-align:right;font-variant-numeric:tabular-nums}
+#chrono small{font-size:16px;font-weight:800;margin-left:-3px}
+#chrono.fin{background:var(--rouge);color:#fff;animation:presse .5s ease-in-out infinite alternate}
+#chrono.fin i{background:conic-gradient(#fff calc(var(--part,1)*360deg),#ffffff55 0)}
+@keyframes presse{to{transform:scale(1.09)}}
+@media (max-width:379px){#chrono{gap:3px;padding-right:9px}#chrono b{font-size:23px;min-width:28px}#chrono i{width:30px;height:30px}#chrono i::after{height:9px}}
+@media (prefers-reduced-motion:reduce){#chrono.fin{animation:none}}
 @media (max-width:379px){#hud{gap:5px;padding-left:10px}}
 #clock{font-size:17px;min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
 .rondBtn{width:44px;height:44px;border:0;border-radius:12px;background:none;color:var(--clair);font-size:20px;padding:0}
@@ -269,9 +283,10 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 #gObjets button{display:grid;justify-items:center;padding:6px 4px 8px;font-size:15px}
 #gObjets [aria-pressed=true]{outline:3px solid var(--jaune);outline-offset:-3px}
 #gObjets svg{width:64px;height:64px}
+#gObjets .cligno{animation:none}
 #gObjets small{font-size:13px;color:var(--doux)}
 #gMessage{font-size:15px;min-height:22px}
-#garage .btn{padding:12px 4px}
+#garage .btn{padding:12px 4px;justify-self:center}
 #gAcheter{font-size:clamp(13px,3.7vw,15px);white-space:nowrap}
 .gain{position:absolute;left:12px;top:12px;z-index:4;font-style:normal;font-weight:800;font-size:19px;background:#101a33d9;color:var(--jaune);border-radius:99px;padding:6px 14px;pointer-events:none}
 .defile{animation:defile .8s infinite}
@@ -533,8 +548,8 @@ textarea.on{display:block}
 .lampe.allumee .lueur{opacity:1}
 .lampe.allumee .ampoule{fill:#fff3c4}
 .zigzag{cursor:pointer}
-.zigzag .coucou{transform-origin:6.8px -15px;animation:coucou .45s ease-in-out infinite alternate}
-@keyframes coucou{from{transform:rotate(-16deg)}to{transform:rotate(20deg)}}
+.zigzag .coucou{transform-origin:5.6px -13px;animation:coucou .45s ease-in-out infinite alternate}
+@keyframes coucou{from{transform:rotate(-14deg)}to{transform:rotate(18deg)}}
 
 /* Choix du mode, après JOUER */
 #modes.on{justify-content:safe center;gap:14px}
