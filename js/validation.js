@@ -50,7 +50,7 @@ function preparer(valid) {
 $('vLancer').onclick = () => {
   preparer(options());
   S.seq = Jeu.serie(S.seed);
-  S.n = Jeu.debutNiveau(S.niveau); // les premières situations sont les plus faciles : on les passe aux niveaux élevés
+  S.n = 0; Jeu.placer(); // dès le niveau 3, la série commence aux situations moyennes et difficiles
   barre(); Jeu.suivante();
 };
 
@@ -84,6 +84,7 @@ function barre() {
 }
 function ajouter(pts) {
   if (S.phase !== 'play' && S.phase !== 'anim') return;
+  if (S.mode) { Jeu.stopper(); return Jeu.enchainer(); } // infractions : passer à la suivante
   const bonus = Jeu.gagner(S, pts);
   Jeu.bandeau();
   if (bonus.length) { Jeu.annoncer(`NIVEAU ${S.niveau} !`, bonus.join('  ')); Jeu.sonNiveau(); }
@@ -98,11 +99,14 @@ $('vMonter').onclick = () => ajouter(Jeu.seuil(S.niveau) - S.score);
 for (const [cle, jeu] of Object.entries(Jeu.manches.JEUX)) $('vManches').append(pastille(jeu.titre, () => { preparer({ ...options(), infini: true }); S.erreurs = []; Jeu.manches.lancer(ouvrir, cle); }));
 for (const [n, nom] of [[2, '🥉'], [4, '🥈'], [7, '🥇']]) $('vMedailles').append(pastille(nom, () => Jeu.defi.apercu(n)));
 $('vPieces').onclick = () => { Jeu.garage.donner(50000); $('vPieces').textContent = `+50 000 🪙 (${QP.garage.pieces().toLocaleString('fr-FR')})`; };
+// Toutes les infractions, l'une après l'autre, temps arrêté ; et une partie où Zigzag est là dès la première situation.
+$('vInfractions').onclick = () => { preparer({ fige: true, infini: true, reponse: true }); S.score = 0; S.mode = 'infraction'; S.seq = [...INFRACTIONS.FAITES, ...QP.modes.calculees()]; barre(); Jeu.suivante(); };
+$('vZigzag').onclick = () => { preparer({ ...options(), fige: true, infini: true }); S.seq = Jeu.serie(S.seed); Jeu.vie.tirer(true); barre(); Jeu.suivante(); };
 $('vRobot').onclick = () => QP.duel.robot();
 $('vBombe').onclick = () => QP.duel.apercu('defaite');
 $('vCouronne').onclick = () => QP.duel.apercu('victoire');
 // Deux touches pour effacer : la première prévient.
-for (const [id, cles, txt] of [['vEffRevue', ['revue'], 'EFFACER LA REVUE'], ['vEffScores', ['scores', 'best', 'niveau', 'victoires', 'couronnes', 'arevoir'], 'EFFACER MES SCORES'], ['vEffPseudo', ['pseudo'], 'EFFACER LE PSEUDO'], ['vEffGarage', ['pieces', 'garage', 'musiques'], 'VIDER LE GARAGE'], ['vEffDefi', ['jours', 'defi', 'serie'], 'REMETTRE LE DÉFI À ZÉRO']]) {
+for (const [id, cles, txt] of [['vEffRevue', ['revue'], 'EFFACER LA REVUE'], ['vEffScores', ['scores', 'best', 'niveau', 'victoires', 'couronnes', 'arevoir', 'chrono', 'infraction', 'zigzag'], 'EFFACER MES SCORES'], ['vEffPseudo', ['pseudo'], 'EFFACER LE PSEUDO'], ['vEffGarage', ['pieces', 'garage', 'musiques'], 'VIDER LE GARAGE'], ['vEffDefi', ['jours', 'defi', 'serie'], 'REMETTRE LE DÉFI À ZÉRO']]) {
   $(id).textContent = txt;
   $(id).onclick = () => {
     if (!$(id).classList.contains('sur')) { $(id).classList.add('sur'); $(id).textContent = 'SÛR ? TOUCHE ENCORE'; return; }
@@ -112,7 +116,7 @@ for (const [id, cles, txt] of [['vEffRevue', ['revue'], 'EFFACER LA REVUE'], ['v
   };
 }
 
-for (const s of TOUTES) $('vSituation').append(new Option(`${s.id} · ${s.tag}`));
+for (const s of TOUTES) $('vSituation').append(new Option(`${s.id} · ${s.tag}${s.dif ? ` · ${Jeu.DIFS[s.dif]}` : ''}`));
 function afficher() {
   const { ok, non } = noms();
   $('vBilan').textContent = `${ok.length} bonnes · ${non.length} à revoir · ${TOUTES.length - ok.length - non.length} pas vues`;

@@ -4,10 +4,13 @@
 (() => {
 const { $, S, SC, lire, garder, note } = Jeu;
 const PAR_1000 = 100;
+// 11 couleurs et 10 tags de plus le 24/12/2026. Ni jaune ni violet, et un vert foncé : les autres voitures sont jaune, vert clair et violette.
 const RAYONS = {
   forme: { nom: 'Véhicules', objets: [['citadine', 'Citadine', 0], ['trottinette', 'Trottinette', 1500], ['scooter', 'Scooter', 2000], ['traineau', 'Traîneau', 1000], ['sport', 'Sportive', 10000], ['moto', 'Moto', 4000], ['cabriolet', 'Cabriolet', 5000], ['pickup', 'Pick-up', 6000], ['van', 'Van', 7000], ['camion', 'Camion', 8000], ['bus', 'Bus', 9000]] },
-  couleur: { nom: 'Couleurs', objets: [['#2f7df6', 'Bleu', 0], ['#e02424', 'Rouge', 3000], ['#ff7a1a', 'Orange', 3000], ['#ff5fa8', 'Rose', 3000], ['#14b8c4', 'Turquoise', 4000], ['#f1f5f9', 'Blanc', 5000], ['#232a3a', 'Noir', 5000], ['#d4a017', 'Or', 15000]] },
-  tag: { nom: 'Tags', objets: [['aucun', 'Aucun', 0], ['bandes', 'Bandes', 4000], ['etoile', 'Étoile', 4000], ['coeur', 'Cœur', 4000], ['eclair', 'Éclair', 6000], ['damier', 'Damier', 8000], ['flammes', 'Flammes', 10000], ['graffiti', 'Graffiti', 12000]] },
+  couleur: { nom: 'Couleurs', objets: [['#2f7df6', 'Bleu', 0], ['#e02424', 'Rouge', 3000], ['#ff7a1a', 'Orange', 3000], ['#ff5fa8', 'Rose', 3000], ['#14b8c4', 'Turquoise', 4000], ['#f1f5f9', 'Blanc', 5000], ['#232a3a', 'Noir', 5000], ['#d4a017', 'Or', 15000],
+    ['#17702f', 'Vert', 3000], ['#8fd3ff', 'Ciel', 3500], ['#ff8577', 'Corail', 3500], ['#1e3a8a', 'Marine', 4000], ['#d9c3a0', 'Sable', 4000], ['#6b3f22', 'Chocolat', 4500], ['#7f1d2d', 'Bordeaux', 5500], ['#e6199b', 'Fuchsia', 6000], ['#0f5e6e', 'Pétrole', 7000], ['#a9b4c4', 'Argent', 9000], ['#b8652a', 'Cuivre', 11000]] },
+  tag: { nom: 'Tags', objets: [['aucun', 'Aucun', 0], ['bandes', 'Bandes', 4000], ['etoile', 'Étoile', 4000], ['coeur', 'Cœur', 4000], ['eclair', 'Éclair', 6000], ['damier', 'Damier', 8000], ['flammes', 'Flammes', 10000], ['graffiti', 'Graffiti', 12000],
+    ['sourire', 'Sourire', 3000], ['fleur', 'Fleur', 3000], ['patte', 'Patte', 3500], ['musique', 'Musique', 5000], ['numero', 'Numéro 7', 5000], ['flocon', 'Flocon', 5500], ['fantome', 'Fantôme', 7000], ['crane', 'Crâne', 9000], ['diamant', 'Diamant', 11000], ['couronne', 'Couronne', 14000]] },
   cligno: { nom: 'Clignotants', objets: [['rond', 'Ronds', 0], ['double', 'Doubles', 4000], ['fleche', 'Flèches', 4000], ['etoile', 'Étoiles', 6000], ['defilant', 'Défilants', 10000]] }
 };
 for (const r of Object.values(RAYONS)) r.objets.sort((a, b) => a[2] - b[2]); // du moins cher au plus cher
@@ -32,6 +35,7 @@ const origine = p => Object.keys(DEPART).every(r => p[r] === DEPART[r]);
 const enVille = s => ['ville', 'grandeville', 'nuit'].includes(s.env) && s.map !== 'insertion' && !s.piste;
 // La bleue devient « la tienne », dans le dessin et dans les textes. Rien ne change avec la voiture d'origine.
 function habiller(s) {
+  if (S.mode === 'infraction') return s; // personne n'accuse ta voiture à tort
   const { p } = garage(), v = s.v.find(x => x.type === 'voiture' && x.nom === 'bleue');
   if (p.forme === 'trottinette' && !enVille(s)) p.forme = 'citadine';
   if (!v || origine(p) || S.phase === 'tuto' || S.valid?.i != null) return s;
@@ -86,7 +90,9 @@ const carte = () => { $('gSolde').textContent = `🪙 ${ecrire(pieces())}`; $('g
 const coder = p => Object.keys(RAYONS).map(r => Math.max(0, RAYONS[r].objets.findIndex(o => o[0] === p[r])));
 const decoder = t => Object.fromEntries(Object.keys(RAYONS).map((r, i) => [r, (Array.isArray(t) && Number.isInteger(t[i]) && RAYONS[r].objets[t[i]] || [DEPART[r]])[0]]));
 
-Jeu.garage = { habiller, crediter, carte, coder, decoder, image, tenue: () => garage().p, donner: n => garder('pieces', pieces() + n) };
+Jeu.garage = { habiller, crediter, carte, coder, decoder, image, tenue: () => garage().p, donner: n => garder('pieces', pieces() + n),
+  // Pièces d'un mode de jeu ou de Zigzag : comptées dans le bilan de la partie ; rien en mode validation.
+  gagner(n) { if (S.valid) return; garder('pieces', pieces() + n); S.pieces = (S.pieces || 0) + n; } };
 carte();
 QP.garage = { ouvrir, pieces, garage, habiller, RAYONS };
 })();

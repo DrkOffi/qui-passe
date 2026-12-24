@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <div id="app" class="surAccueil">
@@ -105,6 +105,15 @@
     <span id="version"></span>
   </div>
 
+  <!-- Mode de jeu, après JOUER -->
+  <div class="ov feuille" id="modes">
+    <h2>À QUOI TU JOUES ?</h2>
+    <button class="carteMode" data-mode="normal"><i>🏁</i><span><b>Partie normale</b><span>3 vies, de plus en plus vite et de plus en plus dur</span><small></small></span></button>
+    <button class="carteMode" data-mode="chrono"><i>⏱️</i><span><b>Chrono 60 s</b><span>Le plus de bonnes réponses en une minute. Une erreur : 3 secondes de moins</span><small></small></span></button>
+    <button class="carteMode" data-mode="infraction"><i>🕵️</i><span><b>Trouve l’infraction</b><span>Regarde la scène et touche celui qui est en tort. 3 vies</span><small></small></span></button>
+    <button class="btn sec" id="modesFermer">RETOUR</button>
+  </div>
+
   <!-- Réglages. #sons passe aussi dans l'écran de pause. -->
   <div class="ov feuille" id="options">
     <h2>RÉGLAGES</h2>
@@ -182,6 +191,7 @@
     <h2>🏆 SCORES</h2>
     <ol id="sListe"></ol>
     <p id="sVide">Aucune partie pour l’instant. À toi de jouer !</p>
+    <p id="sModes"></p>
     <div id="sDuel" class="banner"></div>
     <p class="small">Les 10 meilleures parties, gardées sur ce téléphone.</p>
     <div class="duo"><button class="btn sec" id="sFermer">ACCUEIL</button><button class="btn" id="sJouer">JOUER</button></div>
@@ -218,6 +228,11 @@
         <button class="btn sec" id="vRapport">COPIER LE RAPPORT</button>
         <textarea id="vTexte" rows="4" readonly aria-label="Rapport"></textarea>
         <button class="btn sec" id="vEffRevue"></button>
+      </section>
+      <section>
+        <h3>Modes de jeu</h3>
+        <button class="btn sec" id="vInfractions">REVOIR LES INFRACTIONS</button>
+        <button class="btn sec" id="vZigzag">FAIRE VENIR ZIGZAG</button>
       </section>
       <section>
         <h3>Mini-jeux entre les niveaux</h3>
@@ -281,7 +296,7 @@
     <div id="oDuel"><div><small>Toi</small><b id="oMoi"></b><span id="oMoiPlus"></span></div><i>VS</i><div><small id="oLuiNom"></small><b id="oLui"></b><span id="oLuiPlus"></span></div></div>
     <ol id="oTable" aria-label="Classement"></ol>
     <div id="oSerie"></div>
-    <div class="scoreFin"><span id="oScore">0</span> <small>points</small></div>
+    <div class="scoreFin"><span id="oScore">0</span> <small id="oUnite">points</small></div>
     <div id="oBilan"></div>
     <div id="oBest"></div>
     <div id="oVs" class="banner"></div>
@@ -311,19 +326,21 @@
   </div>
   <canvas id="feu" aria-hidden="true"></canvas>
 </div>
-<script src="js/scenes.js?v=10"></script>
-<script src="js/suite.js?v=10"></script>
-<script src="js/dessin.js?v=10"></script>
-<script src="js/jeu.js?v=10"></script>
-<script src="js/relais.js?v=10"></script>
-<script src="js/qr.js?v=10"></script>
-<script src="js/garage.js?v=10"></script>
-<script src="js/musique.js?v=10"></script>
-<script src="js/manches.js?v=10"></script>
-<script src="js/images.js?v=10"></script>
-<script src="js/duel.js?v=10"></script>
-<script src="js/vie.js?v=10"></script>
-<script src="js/defi.js?v=10"></script>
-<script src="js/validation.js?v=10"></script>
+<script src="js/scenes.js?v=11"></script>
+<script src="js/suite.js?v=11"></script>
+<script src="js/dessin.js?v=11"></script>
+<script src="js/jeu.js?v=11"></script>
+<script src="js/relais.js?v=11"></script>
+<script src="js/qr.js?v=11"></script>
+<script src="js/garage.js?v=11"></script>
+<script src="js/musique.js?v=11"></script>
+<script src="js/manches.js?v=11"></script>
+<script src="js/images.js?v=11"></script>
+<script src="js/duel.js?v=11"></script>
+<script src="js/vie.js?v=11"></script>
+<script src="js/infractions.js?v=11"></script>
+<script src="js/modes.js?v=11"></script>
+<script src="js/defi.js?v=11"></script>
+<script src="js/validation.js?v=11"></script>
 </body>
 </html>

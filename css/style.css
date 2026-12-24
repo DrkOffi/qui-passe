@@ -74,7 +74,7 @@ button{cursor:pointer;touch-action:manipulation}
 .ped.marche .l1,.ped.marche .a2{animation:marche .28s ease-in-out infinite alternate}
 .ped.marche .l2,.ped.marche .a1{animation:marche .28s ease-in-out infinite alternate-reverse}
 @keyframes marche{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
-#combo{position:absolute;left:12px;top:12px;font-size:20px;font-weight:800;background:var(--jaune);color:var(--nuit);padding:4px 12px;border-radius:99px;opacity:0;transition:opacity .2s}
+#combo{pointer-events:none;position:absolute;left:12px;top:12px;font-size:20px;font-weight:800;background:var(--jaune);color:var(--nuit);padding:4px 12px;border-radius:99px;opacity:0;transition:opacity .2s}
 #combo.on{opacity:1}
 .onde{position:absolute;width:76px;height:76px;margin:-38px;border-radius:50%;border:5px solid #fff;pointer-events:none;opacity:0}
 /* Annonces */
@@ -520,6 +520,44 @@ h1{font-size:clamp(50px,17vw,82px);line-height:.92;font-weight:800;letter-spacin
 .duo .btn{font-size:16px;padding:12px 6px}
 textarea{display:none;width:100%;max-width:340px;border-radius:12px;background:#ffffff1c;color:#fff;border:0;padding:10px;font-size:14px;resize:none;user-select:text;-webkit-user-select:text}
 textarea.on{display:block}
-@media (max-height:700px){#over{gap:9px;padding-top:calc(12px + var(--h));padding-bottom:calc(14px + var(--b))}#overTitre{font-size:min(22vw,84px)}#over.victoire #couronne{width:128px}#oCouronnes{font-size:30px}#oSous{font-size:18px}.scoreFin{font-size:38px}#over .banner{padding:7px 12px}#oRegle{padding:9px 12px;font-size:14px}}
+@media (max-height:700px){#over{gap:9px;padding-top:calc(12px + var(--h));padding-bottom:calc(14px + var(--b))}#overTitre{font-size:min(17.5vw,84px)}#over.victoire #couronne{width:128px}#oCouronnes{font-size:30px}#oSous{font-size:18px}.scoreFin{font-size:38px}#over .banner{padding:7px 12px}#oRegle{padding:9px 12px;font-size:14px}}
 @media (max-height:600px){.small{display:none}.ov{gap:9px}}
 @media (prefers-reduced-motion:reduce){.losange,.geant,#main,.tourne svg,#overTitre,.halo,#tbar.urgent,#over.victoire::before{animation:none}#revanche.appel{animation:arrive .1s .5s both!important}}
+
+/* ---------- Version 11 (24/12/2026) ---------- */
+/* Décor qui réagit au doigt */
+.jouet{cursor:pointer}
+.jouet:not(.vie){transform-box:fill-box;transform-origin:center}
+.lampe .lueur{opacity:0;transition:opacity .15s}
+.lampe .ampoule{fill:#94a3b8}
+.lampe.allumee .lueur{opacity:1}
+.lampe.allumee .ampoule{fill:#fff3c4}
+.zigzag{cursor:pointer}
+.zigzag .coucou{transform-origin:6.8px -15px;animation:coucou .45s ease-in-out infinite alternate}
+@keyframes coucou{from{transform:rotate(-16deg)}to{transform:rotate(20deg)}}
+
+/* Choix du mode, après JOUER */
+#modes.on{justify-content:safe center;gap:14px}
+#modes h2{margin:0 0 4px;font-size:min(8.2vw,34px);white-space:nowrap}
+.carteMode{flex:none;width:100%;display:flex;align-items:center;gap:14px;padding:16px;border:0;border-radius:18px;background:var(--nuit2);color:#fff;text-align:left;box-shadow:0 5px 0 #0a1122}
+.carteMode:active{transform:translateY(4px);box-shadow:0 1px 0 #0a1122}
+.carteMode>i{flex:none;width:54px;height:54px;border-radius:15px;background:var(--nuit);display:grid;place-items:center;font-style:normal;font-size:29px}
+.carteMode>span{flex:1;min-width:0;display:grid;gap:3px;font-size:15px;line-height:1.3;color:var(--doux)}
+.carteMode b{font-size:20px;line-height:1.15;color:#fff}
+.carteMode small{font-size:14px;font-weight:700;color:var(--jaune)}
+.carteMode small:empty{display:none}
+.carteMode[data-mode=normal]{background:var(--jaune);color:var(--nuit);box-shadow:0 5px 0 #a77f00}
+.carteMode[data-mode=normal]:active{box-shadow:0 1px 0 #a77f00}
+.carteMode[data-mode=normal]>i{background:#fff6}
+.carteMode[data-mode=normal] :is(b,small,span){color:var(--nuit)}
+#sModes{font-size:15px;font-weight:600;color:var(--doux);text-align:center;margin:0}
+#sModes:empty{display:none}
+
+/* Chrono et infractions */
+#bref.faux{background:#8f1218}
+.tort{animation:tort .5s ease-in-out infinite alternate}
+@keyframes tort{to{opacity:.72}}
+#over.fin-chrono{background:radial-gradient(circle at 50% 22%,#0b5c46,#071a1c 62%)}
+#over.fin-chrono #overTitre{font-size:clamp(46px,16.5vw,88px);line-height:.95;color:var(--jaune);text-shadow:0 5px 0 #8a4b00}
+@media (max-height:700px){#modes.on{gap:10px}.carteMode{padding:11px 13px}}
+@media (prefers-reduced-motion:reduce){.zigzag .coucou,.tort{animation:none}}

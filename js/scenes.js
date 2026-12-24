@@ -225,6 +225,9 @@ const EXPERT = [
     bref: 'Piéton, puis le vert, puis le rouge.',
     expl: 'La bleue a le vert mais tourne : elle laisse d’abord traverser le piéton. La jaune a le feu rouge : elle passe en dernier.' }
 ];
+// Difficulté : 1 facile (une règle, deux passages), 2 moyen, 3 difficile. Moyen et difficile arrivent au niveau 3.
+for (const s of SC) s.dif = s.lvl <= 3 || /^(gauche-[12]|pieton|secours|giratoire)/.test(s.id) ? 1 : 2;
+for (const s of EXPERT) s.dif = 3;
 root.SC = SC; root.EXPERT = EXPERT;
 if (typeof module !== 'undefined') module.exports = { SC, EXPERT };
 })(typeof window !== 'undefined' ? window : globalThis);

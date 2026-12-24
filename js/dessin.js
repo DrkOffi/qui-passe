@@ -74,6 +74,8 @@ function cheminAnneau(s, v) {
 // `double` : force (ou interdit) le dépassement ; par défaut, la bonne réponse de la situation.
 function chemin(s, v, double = s.bon === 0) {
   if (typeof v === 'string') v = s.v.find(x => x.id === v);
+  if (v.pose) return [v.pose]; // infractions.js : à l'arrêt quelque part, ou sur un trajet à lui
+  if (v.pts) return oriente(v.pts).map(([x, y, cap]) => [x, y, v.type === 'pieton' ? 0 : v.recule ? cap + 180 : cap]);
   if (v.type === 'pieton') {
     const milieu = v.bras === 'milieu', y = milieu ? 200 : 270;
     return trace(254, y, [146, y]).map(p => rot(p, milieu ? 0 : BRAS[v.bras]).concat(0));
@@ -132,39 +134,74 @@ function touche(va, pa, vb, pb, marge = 0) {
 
 /* ---------- Panneaux ---------- */
 const trait = (d, c, w) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-const NOIR = '#111827', ROUGE = '#dc2626', BLEU = '#1d4ed8';
-const triangle = dedans => `<polygon points="0,-13 14.5,11.5 -14.5,11.5" fill="#fff" stroke="${ROUGE}" stroke-width="3.2" stroke-linejoin="round"/>${dedans}`;
-const carre = (w, h) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="${BLEU}" stroke="#fff" stroke-width="1.5"/>`;
-const fleches = (moi, face) => trait('M4.5 8 V-3', moi, 3) + `<polygon points="4.5,-9 8.3,-2.5 .7,-2.5" fill="${moi}"/>` + trait('M-4.5 -8 V3', face, 3) + `<polygon points="-4.5,9 -8.3,2.5 -.7,2.5" fill="${face}"/>`;
+const NOIR = '#0b0f17', ROUGE = '#e30b17', BLEU = '#0b35d8';
+const barre = (d, c, w) => `<path d="${d}" stroke="${c}" stroke-width="${w}" fill="none"/>`, plein = (d, c = NOIR) => `<path d="${d}" fill="${c}"/>`;
+/* Redessinés le 24/12/2026 d'après « Tous les panneaux et leur définition » : liseré, bande, formes et proportions relevés dessus. Codes officiels en commentaire. */
+const triangle = dedans => `<g stroke-linejoin="round"><polygon points="0,-13 14.2,11.6 -14.2,11.6" fill="#fff" stroke="#8b95a1" stroke-width="3"/><polygon points="0,-13 14.2,11.6 -14.2,11.6" fill="#fff" stroke="#fff" stroke-width="2.4"/><polygon points="0,-11.7 13,10.7 -13,10.7" fill="#fff" stroke="${ROUGE}" stroke-width="2.6"/></g>${dedans}`;
+const carre = (w, h) => `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="3" fill="#fff" stroke="#475569" stroke-width=".7"/><rect x="${1.5 - w / 2}" y="${1.5 - h / 2}" width="${w - 3}" height="${h - 3}" rx="1.4" fill="${BLEU}"/>`;
+const rondRouge = (dedans, r = 10.4) => `<circle r="14.2" fill="#fff" stroke="#8b95a1" stroke-width=".6"/><circle r="13.6" fill="${ROUGE}"/><circle r="${r}" fill="#fff"/>${dedans}`;
+// Flèche verticale : axe x, de y0 (queue) à y1 (pointe), fût et tête.
+const fleche = (x, y0, y1, fut, tete, c) => { const k = Math.sign(y1 - y0), y = y1 - k * tete * .85; return plein(`M${x - fut / 2} ${y0} H${x + fut / 2} V${y} H${x + tete / 2} L${x} ${y1} L${x - tete / 2} ${y} H${x - fut / 2} Z`, c); };
+const marcheur = (x, y, e, c = NOIR) => `<g transform="translate(${x} ${y}) scale(${e})"><circle cy="-9.4" r="2" fill="${c}"/>${plein('M-1.6 -7 H1.7 L2.6 -4.6 L5 -2.4 L4.2 -1.2 L1.5 -3.2 L1.4 .2 L3.2 3.6 L5.2 7.4 L3.2 8.2 L.2 2.9 L-2 5.4 L-3.8 8.6 L-5.6 7.6 L-3.4 3.8 L-1.8 .4 L-1.8 -3.6 L-3.4 -2.4 L-4.2 .2 L-5.6 -.2 L-4.6 -3.8 Z', c)}</g>`;
+const cycliste = c => `<g fill="none" stroke="${c}" stroke-linejoin="round"><circle cx="-4.8" cy="6.4" r="2.9" stroke-width=".9"/><circle cx="4.8" cy="6.4" r="2.9" stroke-width=".9"/><path d="M-4.8 6.4 L-2.6 2.2 L2.8 2.6 L.4 6.6 Z M4.8 6.4 L2.4 1.2 M-3.4 1.4 L-2.4 3.2" stroke-width=".9"/><path d="M1.6 -2.6 L1.9 1.6 L.2 3 L.4 6.2" stroke-width="2.2"/><path d="M1.4 -2.6 L-.6 .6 L-3 1.4" stroke-width="1.4"/></g><circle cx="1.2" cy="-5.2" r="1.7" fill="${c}"/>`;
+const rame = c => plein('M-6.6 3.4 L-5.6 .9 H5.6 L6.6 3.4 V6.4 H-6.6 Z', c) + [-3.9, -.9, 2.1].map(x => `<rect x="${x - .9}" y="1.9" width="2.4" height="1.9" fill="#fff"/>`).join('') + barre('M-8 7.6 H8', c, .7) + barre('M-1.2 .9 L.8 -1.2 L-1 -3.4 M-4.6 -3.5 H4.6', c, .7);
+const bandes = (y, h, c = NOIR) => [-7.6, -4.2, -.9, 2.4, 5.7].map((x, i) => plein(`M${x + (2 - i) * .35} ${y} h2 l${(i - 2) * .45} ${h} h-2.2 Z`, c)).join('');
 const PANNEAUX = {
-  stop: () => `<polygon points="${[0, 1, 2, 3, 4, 5, 6, 7].map(i => (i * 45 + 22.5) * Math.PI / 180).map(a => (13.5 * Math.cos(a)).toFixed(1) + ',' + (13.5 * Math.sin(a)).toFixed(1)).join(' ')}" fill="${ROUGE}" stroke="#fff" stroke-width="1.6"/><text y="2.9" font-size="8" font-weight="800" fill="#fff" text-anchor="middle">STOP</text>`,
-  cedez: () => `<polygon points="-13.5,-10.5 13.5,-10.5 0,13" fill="#fff" stroke="${ROUGE}" stroke-width="3.8" stroke-linejoin="round"/>`,
-  prio: () => `<g transform="rotate(45)"><rect x="-10" y="-10" width="20" height="20" rx="1.5" fill="#fff" stroke="#64748b" stroke-width=".8"/><rect x="-6.6" y="-6.6" width="13.2" height="13.2" fill="#facc15"/></g>`,
-  finprio: () => PANNEAUX.prio() + trait('M-7.5 7.5 L7.5 -7.5', NOIR, 3.2),
-  droite: () => triangle(trait('M-4.5 -1 L4.5 8 M4.5 -1 L-4.5 8', NOIR, 2.6)),
-  inter: () => triangle(trait('M0 8.5 V-2.5', NOIR, 3) + '<polygon points="0,-7.5 4,-1.5 -4,-1.5" fill="#111827"/>' + trait('M-5.5 4 H5.5', NOIR, 1.5)),
-  giratoire: () => triangle([0, 120, 240].map(a => `<g transform="translate(0 3.5) rotate(${a})">${trait('M4.7 1.7 A5 5 0 0 0 .9 -4.9', NOIR, 1.7)}<polygon points="-1.8,-5 1.6,-7.6 1.6,-2.4" fill="#111827"/></g>`).join('')),
-  pieton: () => carre(26, 26) + `<polygon points="0,-10.5 11,9.5 -11,9.5" fill="#fff"/><circle cx="0" cy="-3.8" r="1.9" fill="#111827"/>${trait('M0 -1 V3 L-3 7.6 M0 3 L3 7.6 M-3.4 2.4 L0 -.4 L3.4 2.4', NOIR, 1.7)}`,
-  rencontre: () => carre(34, 28) + `<g fill="#fff"><circle cx="-9.5" cy="-8" r="2.2"/><path d="M-5 9.5 h8 v-4 h-1.5 l-1.2 -3 h-3.6 l-1.2 3 h-1.5 z"/><path d="M5 0 v-6 l4.5 -4 4.5 4 v6 z"/></g>${trait('M-9.5 -5 V2 L-12 8 M-9.5 2 L-7 8 M-13 0 L-9.5 -4 L-6 0', '#fff', 1.9)}<circle cx="8.5" cy="6.5" r="5" fill="#fff" stroke="${ROUGE}" stroke-width="1.6"/><text x="8.5" y="8.8" font-size="6" font-weight="800" fill="#111827" text-anchor="middle">20</text>`,
-  // Flèche de droite : le sens de marche du conducteur qui lit le panneau.
-  etroitCede: () => `<circle r="14" fill="#fff" stroke="${ROUGE}" stroke-width="3"/>` + fleches(ROUGE, NOIR),
-  etroitPrio: () => carre(28, 28) + fleches('#fff', '#ef4444')
+  // AB4, lettres étroites et hautes comme les vraies
+  stop: () => { const oct = r => [0, 1, 2, 3, 4, 5, 6, 7].map(i => (i * 45 + 22.5) * Math.PI / 180).map(a => (r * Math.cos(a)).toFixed(1) + ',' + (r * Math.sin(a)).toFixed(1)).join(' ');
+    return `<polygon points="${oct(15)}" fill="#fff" stroke="#8b95a1" stroke-width=".6"/><polygon points="${oct(13.7)}" fill="${ROUGE}"/><path d="M-6 -2 Q-6.2 -3.5 -8 -3.5 Q-9.9 -3.5 -9.9 -1.8 Q-9.9 -.5 -8 0 Q-6 .5 -6 1.9 Q-6 3.6 -8 3.6 Q-9.9 3.6 -10 2 M-4.7 -3.5 H-.5 M-2.6 -3.5 V4.4 M4.4 -1.3 V1.4 Q4.4 3.6 2.5 3.6 Q.7 3.6 .7 1.4 V-1.3 Q.7 -3.5 2.5 -3.5 Q4.4 -3.5 4.4 -1.3 Z M6.3 4.4 V-3.5 H8 Q10 -3.5 10 -1.5 Q10 .6 8 .6 H6.3" fill="none" stroke="#fff" stroke-width="1.6"/>`; },
+  // AB3a
+  cedez: () => `<g stroke-linejoin="round"><polygon points="-14,-10.8 14,-10.8 0,13.4" fill="#fff" stroke="#8b95a1" stroke-width="3"/><polygon points="-14,-10.8 14,-10.8 0,13.4" fill="#fff" stroke="#fff" stroke-width="2.4"/><polygon points="-13.2,-10.2 13.2,-10.2 0,12.6" fill="${ROUGE}" stroke="${ROUGE}" stroke-width="1.6"/></g><polygon points="-8.1,-7 8.1,-7 0,7" fill="#fff"/>`,
+  // AB6, AB7
+  prio: () => `<g transform="rotate(45)"><rect x="-10.4" y="-10.4" width="20.8" height="20.8" rx="1.8" fill="#fff" stroke="${NOIR}" stroke-width=".9"/><rect x="-6.4" y="-6.4" width="12.8" height="12.8" fill="#ffe500" stroke="${NOIR}" stroke-width=".8"/></g>`,
+  finprio: () => PANNEAUX.prio() + barre('M-7.7 7.7 L7.7 -7.7', NOIR, 3.4),
+  // AB1, AB2, AB25
+  droite: () => triangle(barre('M-4.1 -1.2 L4.1 7 M4.1 -1.2 L-4.1 7', NOIR, 2.4)),
+  inter: () => triangle(plein('M0 -6.8 L2.6 -2.7 V7.3 L0 6 L-2.6 7.3 V-2.7 Z') + `<rect x="-4.9" y=".5" width="9.8" height="1.9" fill="${NOIR}"/>`),
+  giratoire: () => triangle(`<g transform="translate(0 2.6)">${[0, 120, 240].map(a => `<g transform="rotate(${a})">${barre('M4.9 -1.3 A5.1 5.1 0 0 0 -.4 -5.1', NOIR, 1.4)}${plein('M-3.6 -4.8 L.5 -7.6 L-.6 -5.1 L1 -2.8 Z')}</g>`).join('')}</g>`),
+  // C20a, B52
+  pieton: () => carre(28, 28) + plein('M0 -11 L11.6 9.6 H-11.6 Z', '#fff') + bandes(4.4, 4.6) + marcheur(0, 1, .82),
+  rencontre: () => carre(32, 30) + marcheur(-8, 2.4, 1, '#fff') + `<path d="M-1.6 -5 V-7.6 L-.6 -8 L.6 -11 H5.4 L6.6 -8 L7.6 -7.6 V-5 H6.2 V-4 H4.6 V-5 H1.4 V-4 H-.2 V-5 Z" fill="#fff"/><path d="M1.2 -8.2 L2 -10 H4.2 L5 -8.2 Z" fill="${BLEU}"/><g transform="translate(6.4 -.4) scale(.6)">${cycliste('#fff')}</g><circle cx="8.8" cy="8.4" r="4.7" fill="#fff" stroke="${ROUGE}" stroke-width="1.5"/><text x="8.8" y="10.5" font-size="5.8" font-weight="800" fill="${NOIR}" text-anchor="middle">20</text>`,
+  // B15, C18 : la flèche de droite est le sens de marche du conducteur qui lit le panneau.
+  etroitCede: () => rondRouge(fleche(-3.7, -7, 7, 2.8, 6.2, NOIR) + fleche(4, 7, -7, 1.7, 4.6, ROUGE)),
+  etroitPrio: () => carre(28, 28) + fleche(-5.6, -9.8, 9.8, 2.6, 7, '#ff2f3a') + fleche(5.6, 9.8, -9.8, 4, 10.4, '#fff'),
+  // Triangles qui annoncent : A17 (feux), A9 (tramway), A21 (cyclistes), A13a (enfants), A13b (passage piéton), A14 (danger)
+  annonceFeux: () => triangle(`<rect x="-2.6" y="-5.2" width="5.2" height="14" rx="2.6" fill="${NOIR}"/>` + [['#f0101a', -2.6], ['#ffe500', 1.8], ['#22a845', 6.2]].map(([c, y]) => `<circle cy="${y}" r="1.9" fill="${c}"/>`).join('')),
+  annonceTram: () => triangle(`<g transform="translate(0 1.6) scale(.92)">${rame(NOIR)}</g>`),
+  annonceVelo: () => triangle(`<g transform="translate(0 .6) scale(.9)">${cycliste(NOIR)}</g>`),
+  annonceEnfants: () => triangle(marcheur(-2.2, 2.2, .74) + marcheur(3.6, 4.4, .5)),
+  annoncePassage: () => triangle(bandes(4.8, 4) + marcheur(0, 1.4, .74)),
+  danger: () => triangle(plein('M-1.6 -4.6 Q0 -6.8 1.6 -4.6 L.8 4 H-.8 Z') + `<circle cy="6.6" r="1.4" fill="${NOIR}"/>`),
+  // Interdictions (« Trouve l'infraction ») : B1, B2a, B3
+  sensInterdit: () => `<circle r="14.2" fill="#fff" stroke="#8b95a1" stroke-width=".6"/><circle r="13.6" fill="${ROUGE}"/><rect x="-10.2" y="-2.5" width="20.4" height="5" fill="#fff"/>`,
+  gaucheInterdite: () => rondRouge(barre('M4.4 7.2 V-.6 Q4.4 -2.8 2.2 -2.8 H-3', NOIR, 2.6) + plein('M-2.6 -6.2 L-7.2 -2.8 L-2.6 .6 Z') + barre('M-7.4 -7.4 L7.4 7.4', ROUGE, 2.4)),
+  doublerInterdit: () => rondRouge([[-4.4, ROUGE], [4.4, NOIR]].map(([x, c]) => plein(`M${x - 3.7} 3.6 V-.4 L${x - 2.6} -1 L${x - 1.8} -3.6 H${x + 1.8} L${x + 2.6} -1 L${x + 3.7} -.4 V3.6 H${x + 2.4} V2.6 H${x - 2.4} V3.6 Z`, c) + `<path d="M${x - 1.8} -1.1 L${x - 1.2} -2.8 H${x + 1.2} L${x + 1.8} -1.1 Z" fill="#fff"/>`).join(''))
 };
+// M7, panonceau schéma : la route prioritaire en trait large, les autres branches en trait fin. Orienté comme le carrefour vu du dessus.
+const BOUT = { S: [0, 7.4], W: [-7.4, 0], N: [0, -7.4], E: [7.4, 0] };
+const schema = (prio, bras) => `<rect x="-9.5" y="-9.5" width="19" height="19" rx="2" fill="#fff" stroke="${NOIR}" stroke-width=".7"/>` + bras.filter(b => !prio.includes(b)).map(b => barre(`M${BOUT[b][0] * .45} ${BOUT[b][1] * .45} L${BOUT[b]}`, NOIR, 1.5)).join('')
+  + barre(`M${BOUT[prio[0]]} Q0 0 ${BOUT[prio[1]]}`, NOIR, 4);
 const feuTricolore = etat => `<g class="light" data-state="${etat}"><rect x="-8" y="-19" width="16" height="38" rx="5" fill="#111827" stroke="#f8fafc" stroke-width="1"/><circle class="r" cy="-11.5" r="4.8"/><circle class="o" r="4.8"/><circle class="g" cy="11.5" r="4.8"/></g>`;
 const bonhomme = (cls, y) => `<g class="${cls}" transform="translate(0 ${y})"><circle cy="-4.6" r="2"/><path d="M-2.3 -2 h4.6 v4 h-1 v4.4 h-2.6 v-4.4 h-1 z"/></g>`;
 const feuPieton = etat => `<g class="light feupieton" data-state="${etat}"><rect x="-7" y="-16" width="14" height="32" rx="4" fill="#111827" stroke="#f8fafc" stroke-width="1"/>${bonhomme('r', -7)}${bonhomme('g', 8.5)}</g>`;
 
 function placePanneau(s, bras) {
   const y = s.map === 'croix' ? ligneY(s, bras) + (aZebre(s, bras) ? 47 : 27) : s.map === 'rondpoint' ? 306 : avantY(s, bras) + (s.map === 'route' ? 40 : 22);
-  return rot([s.piste === bras ? 290 : 267, y], BRAS[bras]);
+  const p = rot([s.piste === bras ? 290 : 267, y], BRAS[bras]);
+  if (s.sous) p[0] += { S: 12, W: 0, N: -8, E: 0 }[bras];
+  return p;
 }
 function panneaux(s) {
   const pose = (type, bras, [x, y], contenu, angle = 0) => `<g data-panneau="${type}" data-bras="${bras}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${angle}) scale(1.3)">${contenu}</g>`;
   let h = '';
   for (const [b, type] of Object.entries(s.signs)) {
-    h += pose(type, b, placePanneau(s, b), PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), type.startsWith('etroit') ? BRAS[b] : 0);
-    if (s.annonce) h += pose(s.annonce, b, rot([267, 344], BRAS[b]), PANNEAUX[s.annonce]());
+    const [x, y] = placePanneau(s, b), dedans = PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), sous = s.sous?.[b];
+    // `schema` : panonceau M7 sous le panneau. `sous` : panneau de priorité à côté du feu clignotant.
+    h += pose(type, b, [x, y], s.schema ? dedans + `<g transform="translate(0 ${b === 'S' || b === 'W' ? 25 : -25})">${schema(s.schema, brasDe(s))}</g>` : sous ? `<g transform="translate(-17.5 0)">${dedans}</g>` : dedans, type.startsWith('etroit') ? BRAS[b] : 0);
+    if (sous) h += `<g data-panneau="${sous}" data-bras="${b}" transform="translate(${(x + 11.5).toFixed(1)} ${y.toFixed(1)}) scale(1.3)">${PANNEAUX[sous]()}</g>`;
+    if (s.annonce && !aZebre(s, b)) h += pose(s.annonce, b, rot([s.piste === b ? 290 : 267, 344], BRAS[b]), PANNEAUX[s.annonce]());
   }
+  for (const [type, x, y] of s.poses || []) h += pose(type, '', [x, y], PANNEAUX[type]());
   for (const p of s.v) if (p.feu) { const [x, y] = chemin(s, p)[0]; h += pose('feuPieton', p.bras, [x + (x > 200 ? 28 : -28), y - 20], feuPieton(p.feu)); }
   return h;
 }
@@ -264,7 +301,7 @@ function routes(s, e) {
   if (s.rails) for (const y of [171, 189, 211, 229]) h += ligne(PRES, y, LOIN, y, 4.5, '', '', '#2b303a') + ligne(PRES, y, LOIN, y, 2, '', '', '#c3cad5');
   if (s.piste) h += tourne(BRAS[s.piste], pisteCyclable());
   // Marquages
-  if (croix) for (const b of bras) h += tourne(BRAS[b], axe(t, ligneY(s, b) + 5, LOIN) + ligneArret(s.signs[b], b, ligneY(s, b)));
+  if (croix) for (const b of bras) h += tourne(BRAS[b], axe(t, ligneY(s, b) + 5, LOIN) + ligneArret(LIGNES[s.sous?.[b]] ? s.sous[b] : s.signs[b], b, ligneY(s, b)));
   else if (aZebre(s, 'milieu')) h += axe(t, 220, LOIN) + tourne(180, axe(t, 220, LOIN));
   else h += axe(t, PRES, LOIN);
   for (const b of s.zebra || []) h += zebre(b, b === 'milieu' ? 200 : 270);
@@ -305,7 +342,7 @@ function maison(x, y, w, h, [clair, sombre]) {
   return rect(x - w / 2 + 4, y - h / 2 + 5, w, h, '#0f172a2e', 'rx="3"') + rect(x - w / 2, y - h / 2, w, h, clair, 'rx="3"') + `<path d="M${x - w / 2} ${y} h${w} v${h / 2 - 3} q0 3 -3 3 h${6 - w} q-3 0 -3 -3 z" fill="${sombre}"/>`
     + `<path d="M${x - w / 2} ${y} h${w}" stroke="#0f172a40" stroke-width="1.5"/>` + rect(x + w / 4 - 4, y - h / 3, 8, 8, '#8a4b3c', 'stroke="#fff8"') + rect(x - w / 4 - 5, y + h / 6, 10, 7, '#bfe3f7', 'rx="1" stroke="#0f172a40"');
 }
-function bonhommeDeNeige(x, y) { return ombre(x, y + 2, 10) + `<g fill="#fff" stroke="#b6c6d6"><circle cx="${x}" cy="${y + 5}" r="9"/><circle cx="${x}" cy="${y - 6}" r="6.5"/></g>` + disque(x - 2, y - 7, 1, NOIR) + disque(x + 2, y - 7, 1, NOIR) + `<polygon points="${x},${y - 5.5} ${x + 7},${y - 4} ${x},${y - 3.5}" fill="#f97316"/>` + trait(`M${x - 5} ${y - 1} H${x + 5}`, '#ef4444', 2.6); }
+function bonhommeDeNeige(x, y) { return ombre(x, y + 2, 10) + `<circle cx="${x}" cy="${y + 5}" r="9" fill="#fff" stroke="#b6c6d6"/>` + trait(`M${x - 5} ${y - 1} H${x + 5}`, '#ef4444', 2.6) + `<g class="tete"><circle cx="${x}" cy="${y - 6}" r="6.5" fill="#fff" stroke="#b6c6d6"/>${disque(x - 2, y - 7, 1, NOIR)}${disque(x + 2, y - 7, 1, NOIR)}<polygon points="${x},${y - 5.5} ${x + 7},${y - 4} ${x},${y - 3.5}" fill="#f97316"/></g>`; }
 // Immeuble vu du dessus et un peu du sud : le toit, puis la façade et ses rangées de fenêtres.
 function immeuble(x, y, w, h, haut, [toit, mur, vitre], r, [pelouse, bosquet, allee] = ['#7db35f', '#4c8a45', '#e8dcc0']) {
   const g = x - w / 2, t = y - (h + haut) / 2, b = t + h, cy = t + h / 2, choix = Math.floor(r() * 4);
@@ -322,8 +359,12 @@ function parking(x, y, r) {
   for (const d of [-20, 0, 20]) if (r() < .75) s += `<g transform="translate(${x + d} ${y + (r() < .5 ? -3 : 3)}) scale(.62)" opacity=".9">${carrosserie(['#aeb6c2', '#7d8896', '#c9b99a', '#8b6a6a'][Math.floor(r() * 4)], 23, 13)}</g>`;
   return s;
 }
+// Ce qui réagit au doigt (24/12/2026) : l'animation et le son sont dans vie.js. Rien de tout cela n'est sur la route, ni sur un panneau, ni sur un véhicule.
+const jouet = (nom, x, y, r, contenu) => `<g class="jouet" data-jouet="${nom}" data-x="${x}" data-y="${y}" data-r="${r}">${contenu}<circle cx="${x}" cy="${y}" r="${Math.max(r, 13)}" fill="transparent"/></g>`;
 const feuille = (x, y, r) => `<path d="M${x - 4} ${y} q4 -5 8 0 q-4 5 -8 0" fill="${['#c2410c', '#ea8a1f', '#f2c14e', '#9f3a1c'][Math.floor(r() * 4)]}" transform="rotate(${Math.floor(r() * 180)} ${x} ${y})"/>`;
-const lampadaire = (x, y) => `<circle cx="${x}" cy="${y}" r="58" fill="url(#lueur)"/>` + disque(x, y, 4.5, '#0f172a') + disque(x, y, 3, '#fff3c4');
+const LUEUR = '<defs><radialGradient id="lueur"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".5"/><stop offset="1" stop-color="#ffdf8a" stop-opacity="0"/></radialGradient></defs>';
+// Allumé la nuit, éteint le jour ; le toucher change son état.
+const lampadaire = (x, y, allume) => `<g class="lampe${allume ? ' allumee' : ''}"><circle class="lueur" cx="${x}" cy="${y}" r="58" fill="url(#lueur)" pointer-events="none"/>${jouet('lampe', x, y, 5, disque(x, y, 4.5, '#0f172a') + `<circle class="ampoule" cx="${x}" cy="${y}" r="3"/>`)}</g>`;
 // toit, façade, fenêtres
 const IMMEUBLES = [['#c5ccd6', '#5f7089', '#cfe8f7'], ['#dcc9ab', '#a08463', '#fdf3dc'], ['#c98b74', '#8a5646', '#f7dfc9'], ['#9db9cf', '#3f627f', '#bfe3f7'], ['#eceff3', '#8391a6', '#dff1fb']];
 const IMMEUBLES_NUIT = [['#34406a', '#26304f', '#ffd76a'], ['#3d3a63', '#2c2a4a', '#ffc24d'], ['#2c4a63', '#203649', '#ffe9a8'], ['#4a3d5c', '#352b44', '#ffd76a']];
@@ -417,17 +458,22 @@ function zonesPrises(s, g) {
   if (s.map === 'pente') z.push([250, 180, 370, 222]);
   z.routes = z.length; // au-delà : panneaux et piétons
   if (s.obstacle) autour([268, 250], 20);
-  for (const b in s.signs) { autour(placePanneau(s, b), 24); if (s.annonce) autour(rot([267, 344], BRAS[b]), 21); }
+  for (const b in s.signs) { autour(placePanneau(s, b), s.sous ? 38 : 24); if (s.schema) { const [x, y] = placePanneau(s, b); autour([x, y + (b === 'S' || b === 'W' ? 33 : -33)], 18); } if (s.annonce && !aZebre(s, b)) autour(rot([s.piste === b ? 290 : 267, 344], BRAS[b]), 22); }
+  for (const [, x, y] of s.poses || []) autour([x, y], 22);
   for (const p of s.v) if (p.type === 'pieton') { const milieu = p.bras === 'milieu', a = milieu ? 0 : BRAS[p.bras], y = milieu ? 200 : 270; autour(rot([262, y], a), 46); autour(rot([146, y], a), 28); }
   return z;
 }
+
+// Un point loin des routes, des panneaux et des piétons ? `marge` : place voulue autour.
+const dehors = (s, x, y, marge) => !zonesPrises(s, ENV[s.env].large).some(q => x + marge > q[0] && x - marge < q[2] && y + marge > q[1] && y - marge < q[3]);
 
 function decor(s, e) {
   const r = graine(s.id), z = zonesPrises(s, e.large), un = l => l[Math.floor(r() * l.length)];
   let fond = '', dessus = '';
   // Noël : toits enneigés, arbres changés en sapins, un sur trois décoré.
   const N = s.noel && !e.nom, sombre = s.env === 'nuit', blanc = sombre ? '#93a4cc' : '#f6fafd';
-  const plante = (x, y, q, t) => N ? r() < .34 ? sapinDeNoel(x, y, q) : sapin(x, y, q, true) : t === 1 ? sapin(x, y, q, true) : (s.env === 'montagne' ? sapin : arbre)(x, y, q, t);
+  const bonhomme = (x, y) => jouet('neige', x, y, 13, bonhommeDeNeige(x, y)), plante = (x, y, q, t) => jouet('arbre', x, y, q, pousse(x, y, q, t));
+  const pousse = (x, y, q, t) => N ? r() < .34 ? sapinDeNoel(x, y, q) : sapin(x, y, q, true) : t === 1 ? sapin(x, y, q, true) : (s.env === 'montagne' ? sapin : arbre)(x, y, q, t);
   const logis = (x, y, l, h, [a, b]) => maison(x, y, l, h, [N ? blanc : a, b]);
   const tour = (x, y, l, h, ht, [a, b, c], q, jardin) => N ? immeuble(x, y, l, h, ht, [blanc, b, c], q, [sombre ? '#6f80aa' : '#e3edf6', '#22604a', '#cbd5e1']) : immeuble(x, y, l, h, ht, [a, b, c], q, jardin);
   // Essaie de poser un élément (demi-largeur w, demi-hauteur h) là où rien ne le gêne.
@@ -438,6 +484,12 @@ function decor(s, e) {
       z.push([x - w, y - h, x + w, y + h]); dessus += dessine(x, y);
     }
   };
+  // Lampadaires au bord des trottoirs, là où il n'y a ni route, ni panneau, ni piéton.
+  if (['ville', 'grandeville', 'nuit'].includes(s.env)) {
+    dessus += LUEUR;
+    const libre = ([x, y]) => !z.some((q, i) => { const bord = i < z.routes ? -e.large : 5; return x > q[0] - bord && x < q[2] + bord && y > q[1] - bord && y < q[3] + bord; });
+    for (const a of [148, 252]) for (const b of [-140, -40, 60, 340, 440, 540]) for (const p of [[a, b], [b, a]]) if (libre(p)) dessus += lampadaire(...p, sombre);
+  }
   if (e.nom) { fond = teinter(futur(+s.env.slice(1), r, un, seme), s.teinte); dessus = teinter(dessus, s.teinte); }
   else if (s.env === 'ville') {
     fond += [[-70, -80], [70, -40], [330, 40], [330, 330], [70, 350], [70, 480], [330, 480], [330, -90]].map(([x, y]) => rect(x - 62, y - 55, 124, 110, '#a9cf8a', 'rx="12"')).join('');
@@ -477,10 +529,6 @@ function decor(s, e) {
     seme(150, 12, 12, (x, y) => plante(x, y, 11, un(ROUX)));
     seme(30, 7, 7, (x, y) => disque(x, y + 2, 2.4, '#f5ead8') + `<path d="M${x - 5} ${y} a5 5 0 0 1 10 0 z" fill="#c62f2f"/>` + disque(x - 2, y - 2, .9, '#fff') + disque(x + 2, y - 2, .9, '#fff'));
   } else if (s.env === 'nuit') {
-    // Lampadaires au bord des trottoirs, là où il n'y a ni route, ni panneau, ni piéton.
-    dessus += '<defs><radialGradient id="lueur"><stop offset="0" stop-color="#ffdf8a" stop-opacity=".5"/><stop offset="1" stop-color="#ffdf8a" stop-opacity="0"/></radialGradient></defs>';
-    const libre = ([x, y]) => !z.some((q, i) => { const bord = i < z.routes ? -e.large : 5; return x > q[0] - bord && x < q[2] + bord && y > q[1] - bord && y < q[3] + bord; });
-    for (const a of [148, 252]) for (const b of [-140, -40, 60, 340, 440, 540]) for (const p of [[a, b], [b, a]]) if (libre(p)) dessus += lampadaire(...p);
     const jardin = ['#24583f', '#17402f', '#5a6488'];
     seme(60, 32, 42, (x, y) => tour(x, y, 60, 46, 34, un(IMMEUBLES_NUIT), r, jardin), 4);
     seme(90, 23, 29, (x, y) => tour(x, y, 42, 36, 18, un(IMMEUBLES_NUIT), r, jardin), 4);
@@ -491,15 +539,15 @@ function decor(s, e) {
     for (let y = -170; y < 600; y += 62) fond += trait(`M${40 + y % 5 * 6} ${y} q7 -6 14 0 t14 0`, '#d5f3fb', 3);
     z.push([PRES, PRES, 118, LOIN]);
     seme(9, 27, 24, (x, y) => logis(x, y, 50, 40, un([TOITS[4], TOITS[2], TOITS[1]])));
-    seme(110, 18, 16, (x, y) => N && r() < .5 ? bonhommeDeNeige(x, y) : parasol(x, y, 13, un(['#ef4444', '#f59e0b', '#2563eb', '#ec4899'])));
-    seme(50, 15, 15, (x, y) => palmier(x, y, 17));
+    seme(110, 18, 16, (x, y) => N && r() < .5 ? bonhomme(x, y) : jouet('parasol', x, y, 13, parasol(x, y, 13, un(['#ef4444', '#f59e0b', '#2563eb', '#ec4899']))));
+    seme(50, 15, 15, (x, y) => jouet('arbre', x, y, 17, palmier(x, y, 17)));
     seme(20, 7, 7, (x, y) => rocher(x, y, 5));
   } else {
     fond += [[40, 20, 90], [360, 90, 80], [70, 380, 100], [350, 400, 90], [330, -90, 90], [50, 540, 80]].map(([x, y, q]) => `<ellipse cx="${x}" cy="${y}" rx="${q}" ry="${q * .6}" fill="#f8fbff"/>`).join('');
     seme(14, 28, 24, (x, y) => logis(x, y, 50, 42, ['#fff', un(['#d9694c', '#5b7a99', '#a8683f'])]));
-    seme(8, 13, 16, bonhommeDeNeige);
+    seme(8, 13, 16, bonhomme);
     seme(130, 14, 14, (x, y) => plante(x, y, 14, 1));
-    seme(40, 8, 8, (x, y) => sapin(x, y, 8, true));
+    seme(40, 8, 8, (x, y) => jouet('arbre', x, y, 8, sapin(x, y, 8, true)));
   }
   if (N) fond = neiger(fond, .7, sombre);
   if (s.map === 'etroit') {
@@ -603,7 +651,18 @@ const TAGS = { // dessinés dans un carré de 12, posé sur le capot
   eclair: '<path d="M1.5 -6.5 L-4.5 1 H-.6 L-2 6.5 L4.5 -1.5 H.6 Z" fill="#ffe14d" stroke="#0f172a" stroke-width=".9"/>',
   damier: `<g stroke="#0f172a" stroke-width=".5">${[0, 1, 2, 3].flatMap(i => [0, 1, 2].map(j => rect(-7 + i * 3.5, -5 + j * 3.4, 3.5, 3.4, (i + j) % 2 ? '#fff' : '#111827'))).join('')}</g>`,
   flammes: '<path d="M-8 -6 H8 V-1 L6 5 L4 0 L1.8 7 L0 1 L-2 7 L-4 0 L-6 5 L-8 -1 Z" fill="#ff7a18"/><path d="M-6 -6 H6 L4 -1 L2 3 L0 -2 L-2 3 L-4 -1 Z" fill="#ffe14d"/>',
-  graffiti: '<text y="4.4" font-size="11.5" font-weight="800" font-style="italic" text-anchor="middle" fill="#7cff6b" stroke="#0f172a" stroke-width="2.4" paint-order="stroke" transform="rotate(-10)">GO!</text>'
+  graffiti: '<text y="4.4" font-size="11.5" font-weight="800" font-style="italic" text-anchor="middle" fill="#7cff6b" stroke="#0f172a" stroke-width="2.4" paint-order="stroke" transform="rotate(-10)">GO!</text>',
+  // Dix de plus (24/12/2026)
+  sourire: `<circle r="5.8" fill="#ffd92e" stroke="#0f172a" stroke-width=".9"/>${disque(-2, -1.6, 1, '#0f172a')}${disque(2, -1.6, 1, '#0f172a')}<path d="M-3.2 1.2 Q0 5.2 3.2 1.2" fill="none" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round"/>`,
+  fleur: `<g stroke="#0f172a" stroke-width=".6">${[0, 1, 2, 3, 4].map(i => `<ellipse cy="-3.8" rx="2.3" ry="2.7" fill="#fff" transform="rotate(${i * 72})"/>`).join('')}<circle r="2" fill="#ffb01f"/></g>`,
+  patte: `<g fill="#fff" stroke="#0f172a" stroke-width=".6"><path d="M0 -.8 C2.6 -.8 4.6 2 4.2 4 C3.8 5.8 1.6 4.8 0 4.8 C-1.6 4.8 -3.8 5.8 -4.2 4 C-4.6 2 -2.6 -.8 0 -.8 Z"/><ellipse cx="-4.6" cy="-1.4" rx="1.4" ry="1.9"/><ellipse cx="-1.8" cy="-4.2" rx="1.5" ry="2"/><ellipse cx="1.8" cy="-4.2" rx="1.5" ry="2"/><ellipse cx="4.6" cy="-1.4" rx="1.4" ry="1.9"/></g>`,
+  musique: '<g stroke="#fff" stroke-width="2.2" paint-order="stroke"><path d="M-3.4 4 V-4.4 L4.4 -6 V2.6 H3 V-2.8 L-2 -1.8 V4 Z" fill="#0f172a"/><ellipse cx="-4" cy="4" rx="2.2" ry="1.7" fill="#0f172a"/><ellipse cx="2.6" cy="2.6" rx="2.2" ry="1.7" fill="#0f172a"/></g>',
+  numero: '<circle r="6" fill="#fff" stroke="#0f172a" stroke-width=".9"/><path d="M-2.8 -3.4 H2.8 L-.8 4.2" fill="none" stroke="#0f172a" stroke-width="2"/>',
+  flocon: `<g stroke-linecap="round" fill="none">${[['#0f172a', 2.6], ['#d6f3ff', 1.3]].map(([c, e]) => `<g stroke="${c}" stroke-width="${e}">${[0, 60, 120].map(a => `<path d="M0 -5.6 V5.6 M-1.8 -5 L0 -3.2 L1.8 -5 M-1.8 5 L0 3.2 L1.8 5" transform="rotate(${a})"/>`).join('')}</g>`).join('')}</g>`,
+  fantome: `<path d="M-4.8 5.6 V-1 C-4.8 -7.6 4.8 -7.6 4.8 -1 V5.6 L3.2 4 L1.6 5.6 L0 4 L-1.6 5.6 L-3.2 4 Z" fill="#fff" stroke="#0f172a" stroke-width=".9" stroke-linejoin="round"/>${disque(-1.8, -1.6, 1.1, '#0f172a')}${disque(1.8, -1.6, 1.1, '#0f172a')}`,
+  crane: `<path d="M-2.6 5.4 V3.2 C-7.6 1 -6 -6 0 -6 C6 -6 7.6 1 2.6 3.2 V5.4 Z" fill="#fff" stroke="#0f172a" stroke-width=".9" stroke-linejoin="round"/>${disque(-2.2, -.8, 1.5, '#0f172a')}${disque(2.2, -.8, 1.5, '#0f172a')}<path d="M0 1 L-.8 2.4 H.8 Z M-.9 3.6 V5.2 M.9 3.6 V5.2" fill="#0f172a" stroke="#0f172a" stroke-width=".6"/>`,
+  diamant: '<g stroke="#0f172a" stroke-width=".8" stroke-linejoin="round"><path d="M-3.6 -4.8 H3.6 L6.4 -1.4 L0 5.8 L-6.4 -1.4 Z" fill="#5fe0ff"/><path d="M-6.4 -1.4 H6.4 M-2.4 -1.4 L0 5.8 L2.4 -1.4 L0 -4.8 Z" fill="#d6f7ff" stroke-width=".5"/></g>',
+  couronne: `<path d="M-6 4.6 L-6.4 -3.4 L-3 -.2 L0 -5.4 L3 -.2 L6.4 -3.4 L6 4.6 Z" fill="#ffd92e" stroke="#0f172a" stroke-width=".9" stroke-linejoin="round"/>${disque(-3, 2.4, .9, '#e30b17')}${disque(0, 2.4, .9, '#2f7df6')}${disque(3, 2.4, .9, '#e30b17')}`
 };
 const CLIGNOS = {
   rond: () => disque(0, 0, 3.4, '#ff9d00'), double: () => disque(0, -2.4, 2.6, '#ff9d00') + disque(0, 3, 2.6, '#ff9d00'),
@@ -638,6 +697,9 @@ function personnage(k) {
 }
 const coche = (x, y) => `<g class="ok" transform="translate(${x} ${y})"><circle r="8.5" fill="#16a34a" stroke="#fff" stroke-width="1.5"/>${trait('M-4 0 l3 3 5 -6', '#fff', 2.4)}</g>`;
 
+// Infractions : tête nue à la place du casque de la moto ; second passager sur la trottinette.
+const CHEVEUX = disque(0, 2, 6.6, '#5b3420') + `<path d="M-4 -1 Q0 -4 4 -1 M-4.6 3 Q0 0 4.6 3" fill="none" stroke="#8a5a34" stroke-width="1.5"/>` + disque(-6.4, 2, 1.7, '#f2c49b') + disque(6.4, 2, 1.7, '#f2c49b');
+const PASSAGER = `<g transform="translate(0 12)">${peint('M-7 -1 Q-6.4 -4.6 0 -4.8 Q6.4 -4.6 7 -1 Q6.4 5.4 0 6.4 Q-6.4 5.4 -7 -1 Z', '#e0407b')}${casqueHaut(1, 4.6, '#5b3420', '#8a5a34')}</g>`;
 const PHARE = '<defs><linearGradient id="phare" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe98a" stop-opacity="0"/><stop offset=".25" stop-color="#ffe98a" stop-opacity=".5"/><stop offset="1" stop-color="#ffe98a" stop-opacity="0"/></linearGradient></defs>';
 function vehicule(s, v) {
   if (v.type === 'pieton') {
@@ -645,13 +707,13 @@ function vehicule(s, v) {
     return `<g class="veh ped" data-id="${v.id}"><rect x="-24" y="-44" width="48" height="56" fill="transparent"/>${personnage(look)}${coche(17, -32)}</g>`;
   }
   const [L, l] = GABARIT[v.type], virage = v.from in SENS && v.to in SENS && s.map !== 'rondpoint' ? (SENS[v.to] - SENS[v.from] + 4) % 4 : 2;
-  const cote = v.from === 'arret' || v.from === 'bretelle' || virage === 3 ? -1 : virage === 1 ? 1 : 0;
-  const clignotant = cote && v.tenue ? '' : cote ? `<g class="cligno">${[-L + 3, L - 3].map(y => disque(cote * (l - 1), y, 3.4, '#ff9d00')).join('')}</g>` : '';
+  const cote = v.sansCligno ? 0 : v.cote ? v.cote : v.from === 'arret' || v.from === 'bretelle' || virage === 3 ? -1 : virage === 1 ? 1 : 0;
+  const clignotant = v.detresse ? `<g class="cligno">${[-1, 1].flatMap(k => [-L + 3, L - 3].map(y => disque(k * (l - 1), y, 3.6, '#ff9d00'))).join('')}</g>` : cote && v.tenue ? '' : cote ? `<g class="cligno">${[-L + 3, L - 3].map(y => disque(cote * (l - 1), y, 3.4, '#ff9d00')).join('')}</g>` : '';
   const fleche = v.type === 'voiture' && !(v.tenue?.forme in FIN) ? `<g transform="translate(0 5)">${trait(FLECHE[virage], '#0f172a66', 5.4)}${trait(FLECHE[virage], '#fff', 3)}</g>` : '';
   const zone = v.type === 'velo' ? [-13, -26, 44, 52] : v.type === 'trottinette' ? [-24, -26, 48, 52] : [-23, -L - 4, 46, 2 * L + 8];
   // Les faisceaux commencent après la ligne d'arrêt (9 devant le véhicule), pour ne pas la ternir.
-  const phares = s.env === 'nuit' || ENV[s.env].sombre ? `<path d="M${7 - l} ${-L - 12} L${-l - 7} ${-L - 48} H${l + 7} L${l - 7} ${-L - 12} Z" fill="url(#phare)" pointer-events="none"/>` : '';
-  return `<g class="veh" data-id="${v.id}">${rect(...zone, 'transparent')}${phares}${v.tenue ? tenue(v.tenue, cote) : CORPS[v.type](v)}${fleche}${clignotant}${coche(0, -L + 2)}</g>`;
+  const phares = v.eteint ? '' : s.env === 'nuit' || ENV[s.env].sombre ? `<path d="M${7 - l} ${-L - 12} L${-l - 7} ${-L - 48} H${l + 7} L${l - 7} ${-L - 12} Z" fill="url(#phare)" pointer-events="none"/>` : '';
+  return `<g class="veh" data-id="${v.id}">${rect(...zone, 'transparent')}${phares}${v.tenue ? tenue(v.tenue, cote) : CORPS[v.type](v)}${v.teteNue ? CHEVEUX : v.passager ? PASSAGER : ''}${fleche}${clignotant}${coche(0, -L + 2)}</g>`;
 }
 
 const tf = p => `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) rotate(${p[2].toFixed(1)}deg)`;
@@ -667,6 +729,6 @@ function dessiner(svg, s) {
   return els;
 }
 
-root.Dessin = { dessiner, noel, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => type === 'danger' ? triangle('') : PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), arbre, sapin, maison, immeuble, TOITS, IMMEUBLES, graine, peint, bloque, casqueHaut, tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
+root.Dessin = { dessiner, dehors, trace, trait, disque, noel, monde, nomMonde: score => { const m = monde(score); return m ? ENV[m.env].nom : ''; }, auto: nom => CORPS.voiture({ nom }), corps: (type, v) => CORPS[type](v), panneau: type => PANNEAUX[type] ? PANNEAUX[type]() : feuTricolore(type), personne: i => personnage(LOOKS[i]), arbre, sapin, maison, immeuble, TOITS, IMMEUBLES, graine, peint, bloque, casqueHaut, tenue, chemin, chemins, trajet, position, touche, tf, ligneY, GABARIT, LIGNES, rot, BRAS };
 if (typeof module !== 'undefined') module.exports = root.Dessin;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,8 +1,8 @@
 /* Jeu jouable hors ligne : réseau d'abord (toujours la dernière version), copie locale sinon.
-   À CHAQUE MISE EN LIGNE : remplacer 10 par 11 (etc.) dans « quipasse-v10 » et dans tous les « ?v=10 », ici ET dans index.html.
+   À CHAQUE MISE EN LIGNE : remplacer 11 par 12 (etc.) dans « quipasse-v11 » et dans tous les « ?v=11 », ici ET dans index.html.
    Sans cela, le cache du navigateur (10 min chez GitHub Pages) peut mélanger la nouvelle page et les anciens scripts. */
-const CACHE = 'quipasse-v10';
-const FICHIERS = ['./', 'index.html', 'css/style.css?v=10', 'js/scenes.js?v=10', 'js/suite.js?v=10', 'js/dessin.js?v=10', 'js/jeu.js?v=10', 'js/relais.js?v=10', 'js/qr.js?v=10', 'js/duel.js?v=10', 'js/garage.js?v=10', 'js/musique.js?v=10', 'js/manches.js?v=10', 'js/images.js?v=10', 'js/vie.js?v=10', 'js/defi.js?v=10', 'js/validation.js?v=10', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
+const CACHE = 'quipasse-v11';
+const FICHIERS = ['./', 'index.html', 'css/style.css?v=11', 'js/scenes.js?v=11', 'js/suite.js?v=11', 'js/dessin.js?v=11', 'js/jeu.js?v=11', 'js/relais.js?v=11', 'js/qr.js?v=11', 'js/duel.js?v=11', 'js/garage.js?v=11', 'js/musique.js?v=11', 'js/manches.js?v=11', 'js/images.js?v=11', 'js/vie.js?v=11', 'js/infractions.js?v=11', 'js/modes.js?v=11', 'js/defi.js?v=11', 'js/validation.js?v=11', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(cles => Promise.all(cles.filter(c => c.startsWith('quipasse-') && c !== CACHE).map(c => caches.delete(c))))
