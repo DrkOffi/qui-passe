@@ -82,7 +82,11 @@ $('garageBtn').onclick = $('gSolde').onclick = ouvrir;
 $('gFermer').onclick = () => Jeu.accueil();
 const carte = () => { $('gSolde').textContent = `🪙 ${ecrire(pieces())}`; $('gSolde').setAttribute('aria-label', `${pieces()} pièces, ouvrir le garage`); };
 
-Jeu.garage = { habiller, crediter, carte, donner: n => garder('pieces', pieces() + n) };
+// Tenue envoyée aux potes pendant un défi : quatre rangs dans les rayons. Ce qui arrive est trié : tout ce qui n'existe pas redevient d'origine.
+const coder = p => Object.keys(RAYONS).map(r => Math.max(0, RAYONS[r].objets.findIndex(o => o[0] === p[r])));
+const decoder = t => Object.fromEntries(Object.keys(RAYONS).map((r, i) => [r, (Array.isArray(t) && Number.isInteger(t[i]) && RAYONS[r].objets[t[i]] || [DEPART[r]])[0]]));
+
+Jeu.garage = { habiller, crediter, carte, coder, decoder, image, tenue: () => garage().p, donner: n => garder('pieces', pieces() + n) };
 carte();
 QP.garage = { ouvrir, pieces, garage, habiller, RAYONS };
 })();

@@ -5,6 +5,7 @@ const SC = window.SC, SUITE = window.SUITE; // SUITE : situations 39 à 200, de 
 const $ = id => document.getElementById(id);
 const svg = $('svg');
 const S = { phase: 'accueil', lives: 3, score: 0, niveau: 1, gTime: 0, sTime: 8.5, k: 0, cur: null, duel: null }; // gTime : temps tenu
+const VERSION = /[?&]v=(\d+)/.exec(document.currentScript?.src)?.[1]; // celle de index.html : rien d'autre à changer à chaque mise en ligne
 const Jeu = window.Jeu = {}; // ce que duel.js emprunte ; il y dépose `Jeu.duel`
 // Temps pour choisir : [score atteint, secondes]. Au-delà de 20 000, un peu moins à chaque niveau, jusqu'au 200e.
 const LIMITES = [[14000, 4.5], [9000, 5], [5000, 5.6], [2000, 6.2], [1000, 6.8], [500, 7.5], [0, 8.5]];
@@ -554,26 +555,27 @@ function accueil() {
   ecran('accueil');
   afficherAccueil();
   circulation(0);
-  if (!pseudo() && !/^#duel-/i.test(location.hash)) demanderPseudo(); // un lien de duel n'attend pas : on demandera après
+  if (!pseudo() && !/^#duel-/i.test(location.hash)) demanderPseudo(); // un lien de défi le demande lui-même
 }
-/* Pseudo : demandé à la première ouverture, affiché en haut de l'accueil et dans les scores. Il ne quitte jamais le téléphone. */
+/* Pseudo : demandé à la première ouverture, affiché en haut de l'accueil et dans les scores. Il ne quitte le téléphone que pendant un défi : les autres joueurs du salon le voient (24/12/2026). */
 let sansMemoire = ''; // navigation privée : le pseudo vit le temps de la page
 const propre = t => String(t ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 12).trim();
 const pseudo = () => propre(lire('pseudo')) || sansMemoire;
-function demanderPseudo() { tour++; S.phase = 'pseudo'; $('pseudoIn').value = pseudo(); $('pseudoMsg').textContent = ''; ecran('pseudo'); }
+let apresPseudo = null; // où aller ensuite : l'accueil, ou le salon d'un défi
+function demanderPseudo(suite = null) { apresPseudo = suite; tour++; S.phase = 'pseudo'; $('pseudoIn').value = pseudo(); $('pseudoMsg').textContent = ''; ecran('pseudo'); }
 $('pseudoForme').onsubmit = e => {
   e.preventDefault(); const p = propre($('pseudoIn').value);
   if (!p) { $('pseudoMsg').textContent = 'Écris au moins une lettre.'; return $('pseudoIn').focus(); }
-  sansMemoire = p; garder('pseudo', p); $('pseudoIn').blur(); accueil();
+  sansMemoire = p; garder('pseudo', p); $('pseudoIn').blur(); (apresPseudo || accueil)();
 };
-$('pseudoBtn').onclick = demanderPseudo;
+$('pseudoBtn').onclick = () => demanderPseudo();
 const couronnes = n => n > 5 ? '👑 × ' + n : '👑'.repeat(n);
 function afficherAccueil() {
   const best = +lire('best') || 0;
   $('pseudoBtn').textContent = pseudo(); $('pseudoBtn').hidden = !pseudo();
   $('record').textContent = best ? `Record : ${best}` : '';
   const total = +lire('couronnes') || 0, suite = +lire('victoires') || 0;
-  $('duelTxt').textContent = total ? `${suite ? couronnes(suite) + ' de suite · ' : ''}${total} couronne${total > 1 ? 's' : ''} au total` : 'En direct, chacun son téléphone';
+  $('duelTxt').textContent = total ? `${suite ? couronnes(suite) + ' de suite · ' : ''}${total} couronne${total > 1 ? 's' : ''} au total` : 'De 2 à 4, chacun son téléphone';
   Jeu.defi?.carte(); Jeu.garage?.carte();
   $('chal').textContent = defi ? `⚔️ Défi : bats ${defi.vs} points !` : '';
 }
@@ -667,6 +669,7 @@ window.QP = {
   show(id) { Jeu.duel?.quitter(); nouvellePartie(0); S.seq = null; jouer([...SC, ...SUITE, ...EXPERT].find(s => s.id === id) || id); }
 };
 Object.assign(Jeu, { sons: { contexte: () => audio, sortie: () => sortie, volume, coupe: () => muet }, $, S, SC, serie, seuil, DERNIER, debutNiveau, jouer, sonNiveau, calme, limite, lire, garder, rng, serieDuel, hasard, apres, stopper: () => { tour++; }, pas, montrer, suivante, nouvellePartie, ecran, bandeau, flotte, annoncer, expliquer, bonneReponse,
-  battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, melange, commencer, sonFin, sonBoum, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause });
+  battre, coeurs, couronnes, duree, points, gagner, note, bruit, vibrer, melange, commencer, sonFin, sonBoum, noterRecord, regleRatee, partager, lienVers, defier, accueil, textesPause, pseudo, propre, demanderPseudo, enchainer });
+$('version').textContent = VERSION ? 'v' + VERSION : '';
 accueil();
 })();

@@ -1,9 +1,10 @@
-/* Liaison en direct entre deux téléphones, par un relais MQTT public (WebSocket sécurisé), sans bibliothèque.
+/* Liaison en direct entre 2 à 4 téléphones, par un relais MQTT public (WebSocket sécurisé), sans bibliothèque.
    Relais.ouvrir({ code, recu, etat }) : sans code, crée un salon ; avec un code, le rejoint
    (ou le reprend en tant qu'hôte, avec hote: true).
    Rend { code, hote, envoyer(objet), fermer() }. etat reçoit 'connexion' | 'ouvert' | 'coupe' | 'echec'.
    Un code mal formé lève une erreur. Le code d'un nouveau salon n'est définitif qu'à l'état 'ouvert'.
-   Le relais est public : ce qui arrive n'est jamais sûr, et rien de personnel ne doit y passer. */
+   L'hôte parle sur un sujet, les invités sur un autre ; un invité écoute les deux, donc il s'entend aussi lui-même : à l'appelant de s'ignorer.
+   Le relais est public : ce qui arrive n'est jamais sûr. Rien de personnel n'y passe, sauf le pseudo choisi par le joueur. */
 (function (root) {
 const SERVEURS = { A: 'wss://broker.emqx.io:8084/mqtt', B: 'wss://broker.hivemq.com:8884/mqtt' };
 const LETTRES = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', TAILLE = 4, MAX = 1000;
@@ -65,9 +66,9 @@ function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {} }) {
       do { if (i >= tampon.length) return; o = tampon[i++]; n += (o & 127) * mult; mult *= 128; } while (o & 128 && i < 5);
       if (tampon.length < i + n) return;
       const type = tampon[0] >> 4, garde1 = tampon[0] & 1, corps = tampon.slice(i, i + n); tampon = tampon.slice(i + n);
-      if (type === 2) { if (corps[1]) return perdu(); brut(paquet(0x82, [0, 1, ...texte(sujet(autre)), 0])); }
+      if (type === 2) { if (corps[1]) return perdu(); brut(paquet(0x82, [0, 1, ...texte(sujet(autre)), 0, ...(hote ? [] : [...texte(sujet(moi)), 0])])); }
       else if (type === 9) {
-        if (corps[2] & 128) return perdu();
+        if (corps.slice(2).some(x => x & 128)) return perdu();
         clearTimeout(garde); ouvert = dejaOuvert = codeFixe = true; essais = 0;
         ping = setInterval(() => Date.now() - vu > SILENCE ? perdu() : brut(new Uint8Array([0xC0, 0])), PING);
         etat('ouvert');

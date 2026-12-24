@@ -1,4 +1,4 @@
-/* Mini-jeux entre deux niveaux (23/12/2026), en partie normale seulement. Réussi : une vie rendue, jamais plus de 3. Raté : rien, on ne perd jamais de vie ici.
+/* Mini-jeux entre deux niveaux (23/12/2026) en partie normale, et toutes les minutes pour tous dans un défi (24/12/2026). Réussi : une vie rendue, jamais plus de 3. Raté : rien, on ne perd jamais de vie ici.
    La question et la règle se lisent avant, sans chrono ; le jeu ne démarre qu'au bouton « J'AI COMPRIS ».
    Les jeux en images sont dans images.js. Un jeu : { image() (dessin 360 x 170, en premier), reste (l'image reste pendant le jeu), titre, but (la question, visible aussi pendant le jeu), etapes [signe, texte], chrono (secondes), jouer(zone, fini) } ; fini(1 | 0 | -1, explication) : réussi, neutre, raté. */
 (() => {
@@ -8,7 +8,8 @@ const VIES = 3, REGARD = 2; // s pour regarder avant que le chrono parte
 let tour = 0, courant = null; // chaque lancement change de tour : les minuteries d'un ancien jeu ne font plus rien
 
 /* ---------- Outils ---------- */
-const alea = (a, b) => a + Math.random() * (b - a), piocher = l => l[Math.floor(Math.random() * l.length)];
+let hasard = Math.random; // dans un défi, un tirage commun : les mêmes images et les mêmes réponses chez tous
+const tirer = () => hasard(), alea = (a, b) => a + tirer() * (b - a), piocher = l => l[Math.floor(tirer() * l.length)];
 const g = n => n.toFixed(2).replace('.', ',') + ' g/L';
 // Appelle `f(secondes écoulées, pas)` à chaque image jusqu'à ce qu'elle rende vrai. Le temps s'arrête quand l'appli est en arrière-plan.
 function animer(f) {
@@ -48,8 +49,8 @@ const tete = (...a) => `<svg viewBox="0 0 60 56" aria-hidden="true">${face(...a)
 function soiree(zone, fini) {
   // Toujours un piège : le même taux, permis pour l'un et interdit pour l'autre.
   const piege = piocher([0.25, 0.3, 0.35, 0.4]);
-  const profils = melange([[piocher([4, 6, 8]), piege], [piocher([1, 2]), piege], [piocher([5, 7, 9]), piocher([0.55, 0.62, 0.85])], [piocher([1, 2, 6]), piocher([0, 0, 0.1])]], Math.random);
-  const gens = melange(TETES, Math.random).slice(0, 4).map(([nom, peau, haut, ...cheveux], i) => { const [ans, taux] = profils[i], jeune = ans < 3; return { nom, peau, haut, cheveux, ans, taux, jeune, ok: taux < (jeune ? 0.2 : 0.5) }; });
+  const profils = melange([[piocher([4, 6, 8]), piege], [piocher([1, 2]), piege], [piocher([5, 7, 9]), piocher([0.55, 0.62, 0.85])], [piocher([1, 2, 6]), piocher([0, 0, 0.1])]], tirer);
+  const gens = melange(TETES, tirer).slice(0, 4).map(([nom, peau, haut, ...cheveux], i) => { const [ans, taux] = profils[i], jeune = ans < 3; return { nom, peau, haut, cheveux, ans, taux, jeune, ok: taux < (jeune ? 0.2 : 0.5) }; });
   const grille = document.createElement('div'); grille.className = 'gens'; zone.append(grille);
   let reste = gens.filter(x => x.ok).length, fin = false;
   const clore = (r, t) => { fin = true; gens.forEach((x, i) => { if (x.ok) grille.children[i].classList.add('ok'); }); fini(r, t); }; // montre toujours la bonne réponse
@@ -159,15 +160,17 @@ function suivant() {
 
 /* ---------- Déroulé : consigne, jeu, résultat ---------- */
 // `suite` : ce qui reprend après. `choix` : un jeu précis, pour le mode validation.
-function lancer(suite, choix) {
+// `defi` { graine, rendu(r) } : mini-jeu commun d'un défi. duel.js tient alors l'horloge avec ce que rend `lancer` : partir, couper, dire (texte du bouton), arreter.
+function lancer(suite, choix, defi) {
+  hasard = defi ? Jeu.rng(defi.graine) : Math.random;
   const cle = choix || suivant(), jeu = JEUX[cle], t = ++tour;
   S.phase = 'manche'; Jeu.ecran('manche');
-  $('manche').className = 'ov on feuille' + (jeu.reste ? ' reste' : ''); $('mImage').replaceChildren(svg('0 0 360 170', jeu.image())); $('mNiveau').textContent = choix ? 'ESSAI' : `NIVEAU ${S.niveau} · MINI-JEU BONUS`;
+  $('manche').className = 'ov on feuille' + (jeu.reste ? ' reste' : ''); $('mImage').replaceChildren(svg('0 0 360 170', jeu.image())); $('mNiveau').textContent = defi ? '🎲 MINI-JEU POUR TOUS' : choix ? 'ESSAI' : `NIVEAU ${S.niveau} · MINI-JEU BONUS`;
   $('mTitre').textContent = jeu.titre; $('mBut').textContent = insecable(jeu.but); $('mZone').replaceChildren(); $('mTemps').style.display = 'none'; jauge(1);
   $('mEtapes').replaceChildren(...(jeu.etapes || []).map(([signe, texte]) => { const e = document.createElement('li'); e.append(Object.assign(document.createElement('i'), { textContent: signe }), texte); return e; }));
   $('mEnjeu').textContent = S.lives < VIES ? 'Réussi : +1 ❤️ · Raté : tu ne perds rien' : 'Tu as déjà tes 3 ❤️ : rien à perdre !';
   $('mEtapes').style.display = jeu.etapes ? '' : 'none';
-  $('mGo').textContent = 'J’AI COMPRIS'; $('mGo').style.display = '';
+  $('mGo').textContent = 'J’AI COMPRIS'; $('mGo').style.display = ''; $('mGo').disabled = false;
   const fini = (r, txt) => {
     if (t !== tour || courant !== fini) return;
     courant = null; const avant = S.lives;
@@ -178,11 +181,17 @@ function lancer(suite, choix) {
     $('mBut').textContent = insecable(txt);
     $('mEnjeu').textContent = S.lives > avant ? '+1 ❤️ : une vie rendue' : r > 0 ? 'Tu gardes tes 3 ❤️' : 'Tu ne perds aucune vie';
     $('mGo').textContent = 'CONTINUER'; $('mGo').style.display = ''; $('mTemps').style.display = 'none';
+    if (defi) { $('mGo').onclick = null; $('mGo').disabled = true; return defi.rendu(r); } // la reprise est commune
     $('mGo').onclick = () => { tour++; Jeu.ecran(null); suite(); };
   };
   courant = fini;
-  $('mGo').onclick = () => { if (t !== tour) return; $('mGo').style.display = 'none'; $('manche').classList.add('enJeu'); $('mTemps').style.display = jeu.chrono ? '' : 'none'; jeu.jouer($('mZone'), fini); };
+  let parti = false;
+  const partir = $('mGo').onclick = () => { if (t !== tour || parti) return; parti = true; $('mGo').style.display = 'none'; $('manche').classList.add('enJeu'); $('mTemps').style.display = jeu.chrono ? '' : 'none'; jeu.jouer($('mZone'), fini); };
+  return { partir, couper: () => { partir(); fini(-1, 'Temps écoulé !'); }, dire(txt) { if (t === tour && $('mGo').textContent !== txt) $('mGo').textContent = txt; }, arreter() { if (t === tour) arreter(); } };
 }
-Jeu.manches = { lancer, JEUX, face, TETES, horizon, ballon, outils: { alea, piocher, animer, chrono, jauge, bouton, svg } };
+const arreter = () => { tour++; courant = null; };
+// Pour un défi : seulement ceux qui finissent vite, chronomètre compris.
+const courts = () => Object.keys(JEUX).filter(c => JEUX[c].chrono <= 15);
+Jeu.manches = { lancer, arreter, courts, JEUX, face, TETES, horizon, ballon, outils: { alea, piocher, animer, chrono, jauge, bouton, svg, tirer } };
 QP.manche = { finir: r => courant?.(r, 'test'), jeux: Object.keys(JEUX) };
 })();

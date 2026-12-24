@@ -1,7 +1,7 @@
 /* Mini-jeux en images (23/12/2026) : une image d'abord, la question dessous, puis les réponses au bouton « J'AI COMPRIS ». Même règle que manches.js : jamais de vie perdue.
    `src` : article du Code de la route qui donne la réponse. À faire valider par un moniteur. */
 (() => {
-const { S, SC, note, melange } = Jeu, { alea, piocher, animer, chrono, jauge, bouton, svg } = Jeu.manches.outils, { face, TETES, horizon, ballon } = Jeu.manches;
+const { S, SC, note, melange } = Jeu, { alea, piocher, animer, chrono, jauge, bouton, svg, tirer } = Jeu.manches.outils, { face, TETES, horizon, ballon } = Jeu.manches;
 const { corps, panneau, personne, arbre, maison, TOITS, peint, bloque } = Dessin;
 
 /* ---------- Dessin : repère 360 x 170 ---------- */
@@ -151,16 +151,16 @@ function repondre(zone, fini, choix, bon, expl, images = false, secondes = 15) {
   chrono(secondes, () => !fin, () => clore(-1, 'Temps écoulé. ' + expl));
 }
 // Les nombres restent dans l'ordre, les phrases sont mélangées.
-const ranger = l => l.every(t => /^\d|^Avant \d/.test(t)) ? [...l].sort((a, b) => parseFloat(a.replace(/\D*([\d]+),?(\d*).*/, '$1.$2')) - parseFloat(b.replace(/\D*([\d]+),?(\d*).*/, '$1.$2'))) : melange([...l], Math.random);
+const ranger = l => l.every(t => /^\d|^Avant \d/.test(t)) ? [...l].sort((a, b) => parseFloat(a.replace(/\D*([\d]+),?(\d*).*/, '$1.$2')) - parseFloat(b.replace(/\D*([\d]+),?(\d*).*/, '$1.$2'))) : melange([...l], tirer);
 const JEUX = {};
 for (const [cle, titre, but, dessin, rep, expl, src] of QUESTIONS) JEUX[cle] = { titre, but, src, image: dessin, reste: true, chrono: 15, bon: rep[0], jouer: (z, f) => repondre(z, f, ranger(rep), rep[0], expl) };
-for (const [cle, titre, but, bon, expl, src] of VRAI) JEUX[cle] = { titre, but, src, chrono: 15, bon, image: () => croisement() + auto(76, 108, 'bleue', 90, 1.3) + g(110, 150, boite(-16, -16, 32, 32, '#fff', 6) + txt(0, 9, '?', 26, '#e5262b'), 0, 1.1), reste: true, jouer: (z, f) => repondre(z, f, melange([bon, ...melange(['stop', 'prio', 'droite', 'cedez', 'finprio', 'inter'].filter(x => x !== bon), Math.random).slice(0, 3)], Math.random), bon, expl, true) };
+for (const [cle, titre, but, bon, expl, src] of VRAI) JEUX[cle] = { titre, but, src, chrono: 15, bon, image: () => croisement() + auto(76, 108, 'bleue', 90, 1.3) + g(110, 150, boite(-16, -16, 32, 32, '#fff', 6) + txt(0, 9, '?', 26, '#e5262b'), 0, 1.1), reste: true, jouer: (z, f) => repondre(z, f, melange([bon, ...melange(['stop', 'prio', 'droite', 'cedez', 'finprio', 'inter'].filter(x => x !== bon), tirer).slice(0, 3)], tirer), bon, expl, true) };
 
 /* ---------- Mémoire : l'image d'abord, la question ensuite ---------- */
 const NOMS = { bleue: 'La bleue', jaune: 'La jaune', verte: 'La verte', violette: 'La violette' };
 function memoire(genre) {
   return (zone, fini) => {
-    const coul = melange(Object.keys(NOMS), Math.random), absent = coul[3], n = piocher([2, 3, 4]);
+    const coul = melange(Object.keys(NOMS), tirer), absent = coul[3], n = piocher([2, 3, 4]);
     const places = [[60, 108], [150, 108], [236, 108]], pietons = [[96, 34], [200, 34], [300, 34], [250, 160]];
     const scene = genre === 'panneau' ? piocher(['stop', 'cedez', 'prio', 'droite']) : null;
     const vue = svg('0 0 360 170', genre === 'panneau' ? croisement() + auto(76, 108, coul[0], 90, 1.2) + auto(180, 26, coul[1], 180) + auto(300, 62, coul[2], -90) + signe(scene, 112, 148, 1.15)
@@ -173,8 +173,8 @@ function memoire(genre) {
       pret = true; vue.remove(); jauge(1);
       const q = document.createElement('p'); q.className = 'question'; zone.append(q);
       if (genre === 'pietons') { q.textContent = 'Combien de piétons as-tu vus ?'; repondre(zone, fini, ['2', '3', '4'], String(n), `Il y avait ${n} piétons. En ville, on les cherche du regard avant qu’ils ne traversent.`); }
-      else if (genre === 'couleur') { q.textContent = 'Quelle voiture n’était PAS sur l’image ?'; repondre(zone, fini, melange(coul.map(c => NOMS[c]), Math.random).slice(0), NOMS[absent], `${NOMS[absent]} n’y était pas. Un bon conducteur sait toujours qui l’entoure.`); }
-      else { q.textContent = 'Quel panneau y avait-il au carrefour ?'; repondre(zone, fini, melange(['stop', 'cedez', 'prio', 'droite'], Math.random), scene, 'Un panneau se lit en un coup d’œil : il décide de ta priorité au carrefour.', true); }
+      else if (genre === 'couleur') { q.textContent = 'Quelle voiture n’était PAS sur l’image ?'; repondre(zone, fini, melange(coul.map(c => NOMS[c]), tirer).slice(0), NOMS[absent], `${NOMS[absent]} n’y était pas. Un bon conducteur sait toujours qui l’entoure.`); }
+      else { q.textContent = 'Quel panneau y avait-il au carrefour ?'; repondre(zone, fini, melange(['stop', 'cedez', 'prio', 'droite'], tirer), scene, 'Un panneau se lit en un coup d’œil : il décide de ta priorité au carrefour.', true); }
       return true;
     });
   };

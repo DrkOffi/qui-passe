@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <div id="app" class="surAccueil">
@@ -25,7 +25,7 @@
     <button id="mute" class="rondBtn" aria-label="Couper le son">🔊</button>
   </header>
   <div id="tbar"><div id="tfill"></div></div>
-  <div id="adversaire"><span id="aNom"></span><span id="aVies"></span><span id="aNiveau"></span><b id="aScore"></b></div>
+  <div id="adversaire"><span id="aNom"></span><span id="aVies"></span><span id="aNiveau"></span><b id="aScore"></b><div id="aPlus"></div></div>
   <div id="barreValid">
     <button id="vAvant" aria-label="Situation précédente">◀</button>
     <span id="vNom"></span>
@@ -70,20 +70,29 @@
     <div id="chal" class="banner"></div>
     <button id="pseudoBtn" title="Changer de pseudo" hidden></button>
     <button class="btn geant" id="play">JOUER</button>
-    <section id="duel" aria-label="Défier un pote">
+    <section id="duel" aria-label="Défier tes potes">
       <button id="duelX" aria-label="Fermer">✕</button>
-      <h2>DÉFIE UN POTE</h2>
-      <div id="duelCode" aria-label="Code du duel"></div>
+      <h2 id="duelTitre">DÉFIE TES POTES</h2>
+      <div id="duelCode" aria-label="Code du salon"></div>
+      <ul id="duelGens" aria-label="Joueurs du salon"></ul>
       <p id="duelInfo" aria-live="polite"></p>
+      <button class="btn" id="duelGo">LANCER</button>
       <button class="btn" id="duelCopier">COPIER LE CODE</button>
       <div class="paire"><button class="btn sec" id="duelPartager">PARTAGER</button><button class="btn sec" id="duelQr">QR CODE</button></div>
-      <button class="btn" id="duelCreer">CRÉER UN DUEL</button>
+      <button class="btn" id="duelCreer">CRÉER UN SALON</button>
       <textarea id="duelLien" rows="2" readonly aria-label="Lien du duel"></textarea>
       <label for="codeIn">Tu as reçu un code ?</label>
       <div class="codebox"><input id="codeIn" placeholder="4 caractères" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="duelRejoindre">C’EST PARTI</button></div>
       <p id="duelMsg" role="alert"></p>
       <button class="btn sec" id="duelRobot">🤖 S’ENTRAÎNER CONTRE LE ROBOT</button>
-      <div id="qr" role="dialog" aria-label="QR code du duel" hidden>
+      <div id="robots" role="dialog" aria-label="Niveau du robot" hidden>
+        <b>Quel niveau pour le robot ?</b>
+        <button class="btn" data-niveau="facile">😴 FACILE<small>Lent, il se trompe souvent</small></button>
+        <button class="btn" data-niveau="moyen">🙂 MOYEN<small>Il joue comme un pote</small></button>
+        <button class="btn" data-niveau="expert">🔥 EXPERT<small>Rapide, presque sans faute</small></button>
+        <button class="btn sec" id="robotsFermer">RETOUR</button>
+      </div>
+      <div id="qr" role="dialog" aria-label="QR code du salon" hidden>
         <p>Ton pote le scanne avec son appareil photo</p>
         <div id="qrDessin"></div>
         <b id="qrCode"></b>
@@ -93,6 +102,7 @@
     <button class="btn defi" id="duelBtn">⚔️ DÉFIER UN POTE<small id="duelTxt"></small></button>
     <button class="carteJour" id="defiJour"><span class="flamme">🔥<b id="serie">0</b></span><span><b>Défi du jour</b><small id="jourTxt"></small></span></button>
     <div class="trio"><button class="btn sec" id="scoresBtn">🏆 Scores<small id="record"></small></button><button class="btn sec" id="garageBtn">🚗 Garage</button><button class="btn sec" id="tutoBtn">Comment jouer</button><button id="disqueBtn" aria-label="Musiques"></button></div>
+    <span id="version"></span>
   </div>
 
   <!-- Réglages. #sons passe aussi dans l'écran de pause. -->
@@ -164,7 +174,7 @@
       <p id="pseudoMsg" role="alert"></p>
       <button class="btn" id="pseudoOk">C’EST PARTI</button>
     </form>
-    <p class="small">Il s’affiche en haut de l’accueil et dans tes scores. Il reste sur ce téléphone.</p>
+    <p class="small">Il s’affiche dans tes scores. Pendant un défi, tes potes le voient : ne mets pas ton vrai nom.</p>
   </div>
 
   <!-- Tableau des scores -->
@@ -269,6 +279,7 @@
     <p id="oSous"></p>
     <div id="oCouronnes"></div>
     <div id="oDuel"><div><small>Toi</small><b id="oMoi"></b><span id="oMoiPlus"></span></div><i>VS</i><div><small id="oLuiNom"></small><b id="oLui"></b><span id="oLuiPlus"></span></div></div>
+    <ol id="oTable" aria-label="Classement"></ol>
     <div id="oSerie"></div>
     <div class="scoreFin"><span id="oScore">0</span> <small>points</small></div>
     <div id="oBilan"></div>
@@ -300,19 +311,19 @@
   </div>
   <canvas id="feu" aria-hidden="true"></canvas>
 </div>
-<script src="js/scenes.js?v=9"></script>
-<script src="js/suite.js?v=9"></script>
-<script src="js/dessin.js?v=9"></script>
-<script src="js/jeu.js?v=9"></script>
-<script src="js/relais.js?v=9"></script>
-<script src="js/qr.js?v=9"></script>
-<script src="js/duel.js?v=9"></script>
-<script src="js/garage.js?v=9"></script>
-<script src="js/musique.js?v=9"></script>
-<script src="js/manches.js?v=9"></script>
-<script src="js/images.js?v=9"></script>
-<script src="js/vie.js?v=9"></script>
-<script src="js/defi.js?v=9"></script>
-<script src="js/validation.js?v=9"></script>
+<script src="js/scenes.js?v=10"></script>
+<script src="js/suite.js?v=10"></script>
+<script src="js/dessin.js?v=10"></script>
+<script src="js/jeu.js?v=10"></script>
+<script src="js/relais.js?v=10"></script>
+<script src="js/qr.js?v=10"></script>
+<script src="js/garage.js?v=10"></script>
+<script src="js/musique.js?v=10"></script>
+<script src="js/manches.js?v=10"></script>
+<script src="js/images.js?v=10"></script>
+<script src="js/duel.js?v=10"></script>
+<script src="js/vie.js?v=10"></script>
+<script src="js/defi.js?v=10"></script>
+<script src="js/validation.js?v=10"></script>
 </body>
 </html>
