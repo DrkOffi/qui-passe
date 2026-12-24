@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <div id="app" class="surAccueil">
@@ -79,7 +79,7 @@
       <p id="duelInfo" aria-live="polite"></p>
       <button class="btn" id="duelGo">LANCER</button>
       <button class="btn" id="duelCopier">COPIER LE CODE</button>
-      <div class="paire"><button class="btn sec" id="duelPartager">PARTAGER</button><button class="btn sec" id="duelQr">QR CODE</button></div>
+      <div class="paire"><button class="btn" id="duelAmis">👥 INVITER</button><button class="btn sec" id="duelPartager">PARTAGER</button><button class="btn sec" id="duelQr">QR CODE</button></div>
       <button class="btn" id="duelCreer">CRÉER UN SALON</button>
       <textarea id="duelLien" rows="2" readonly aria-label="Lien du duel"></textarea>
       <label for="codeIn">Tu as reçu un code ?</label>
@@ -92,6 +92,12 @@
         <button class="btn" data-niveau="moyen">🙂 MOYEN<small>Il joue comme un pote</small></button>
         <button class="btn" data-niveau="expert">🔥 EXPERT<small>Rapide, presque sans faute</small></button>
         <button class="btn sec" id="robotsFermer">RETOUR</button>
+      </div>
+      <div id="amis" role="dialog" aria-label="Mes amis" hidden>
+        <b>MES AMIS</b>
+        <ul id="amisListe"></ul>
+        <p id="amisAide"></p>
+        <button class="btn sec" id="amisFermer">RETOUR</button>
       </div>
       <div id="qr" role="dialog" aria-label="QR code du salon" hidden>
         <p>Ton pote le scanne avec son appareil photo</p>
@@ -326,22 +332,24 @@
     <div id="eclair"></div>
   </div>
   <canvas id="feu" aria-hidden="true"></canvas>
+  <div id="invitation" role="alertdialog" aria-labelledby="iNom" hidden><b id="iNom"></b><div><button class="btn" id="iOui">ACCEPTER</button><button class="btn sec" id="iNon">REFUSER</button></div></div>
 </div>
-<script src="js/scenes.js?v=12"></script>
-<script src="js/suite.js?v=12"></script>
-<script src="js/dessin.js?v=12"></script>
-<script src="js/jeu.js?v=12"></script>
-<script src="js/relais.js?v=12"></script>
-<script src="js/qr.js?v=12"></script>
-<script src="js/garage.js?v=12"></script>
-<script src="js/musique.js?v=12"></script>
-<script src="js/manches.js?v=12"></script>
-<script src="js/images.js?v=12"></script>
-<script src="js/duel.js?v=12"></script>
-<script src="js/vie.js?v=12"></script>
-<script src="js/infractions.js?v=12"></script>
-<script src="js/modes.js?v=12"></script>
-<script src="js/defi.js?v=12"></script>
-<script src="js/validation.js?v=12"></script>
+<script src="js/scenes.js?v=13"></script>
+<script src="js/suite.js?v=13"></script>
+<script src="js/dessin.js?v=13"></script>
+<script src="js/jeu.js?v=13"></script>
+<script src="js/relais.js?v=13"></script>
+<script src="js/qr.js?v=13"></script>
+<script src="js/garage.js?v=13"></script>
+<script src="js/musique.js?v=13"></script>
+<script src="js/manches.js?v=13"></script>
+<script src="js/images.js?v=13"></script>
+<script src="js/amis.js?v=13"></script>
+<script src="js/duel.js?v=13"></script>
+<script src="js/vie.js?v=13"></script>
+<script src="js/infractions.js?v=13"></script>
+<script src="js/modes.js?v=13"></script>
+<script src="js/defi.js?v=13"></script>
+<script src="js/validation.js?v=13"></script>
 </body>
 </html>

@@ -4,6 +4,7 @@
    Rend { code, hote, envoyer(objet), fermer() }. etat reçoit 'connexion' | 'ouvert' | 'coupe' | 'echec'.
    Un code mal formé lève une erreur. Le code d'un nouveau salon n'est définitif qu'à l'état 'ouvert'.
    L'hôte parle sur un sujet, les invités sur un autre ; un invité écoute les deux, donc il s'entend aussi lui-même : à l'appelant de s'ignorer.
+   Relais.ouvrir({ serveur, boites, recu, etat }) : liaison entre amis (js/amis.js). Écoute toutes ses boîtes ; envoyer(objet, boite), recu(objet, boite).
    Le relais est public : ce qui arrive n'est jamais sûr. Rien de personnel n'y passe, sauf le pseudo choisi par le joueur. */
 (function (root) {
 const SERVEURS = { A: 'wss://broker.emqx.io:8084/mqtt', B: 'wss://broker.hivemq.com:8884/mqtt' };
@@ -27,13 +28,14 @@ function lireCode(txt) {
   return m ? m[1] : null;
 }
 
-function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {} }) {
+function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {}, boites = null, serveur: choisi = 'A' }) {
   const hote = code == null || reprise === true;
   if (code != null && lireCode(code) !== code) throw new Error('code de duel mal formé');
   const moi = hote ? 'h' : 'i', autre = hote ? 'i' : 'h', client = 'qp' + hasard(16);
   const salon = { code, hote, envoyer, fermer };
-  let ws, serveur = code ? serveurDe(code) : 'A', codeFixe = code != null, ferme = false, ouvert = false, dejaOuvert = false, essais = 0, tampon = new Uint8Array(0), ping, garde, vu = 0, coupeA = 0;
+  let ws, serveur = code ? serveurDe(code) : choisi, codeFixe = code != null || !!boites, ferme = false, ouvert = false, dejaOuvert = false, essais = 0, tampon = new Uint8Array(0), ping, garde, vu = 0, coupeA = 0;
   const sujet = role => `quipasse/v1/${salon.code}/${role}`;
+  const boiteA = b => `quipasse/v1/amis/${b}`, ecoutes = () => boites ? boites.map(boiteA) : hote ? [sujet(autre)] : [sujet(autre), sujet(moi)];
   const brut = p => { if (ws && ws.readyState === 1) ws.send(p); };
 
   function connecter() {
@@ -66,7 +68,7 @@ function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {} }) {
       do { if (i >= tampon.length) return; o = tampon[i++]; n += (o & 127) * mult; mult *= 128; } while (o & 128 && i < 5);
       if (tampon.length < i + n) return;
       const type = tampon[0] >> 4, garde1 = tampon[0] & 1, corps = tampon.slice(i, i + n); tampon = tampon.slice(i + n);
-      if (type === 2) { if (corps[1]) return perdu(); brut(paquet(0x82, [0, 1, ...texte(sujet(autre)), 0, ...(hote ? [] : [...texte(sujet(moi)), 0])])); }
+      if (type === 2) { if (corps[1]) return perdu(); brut(paquet(0x82, [0, 1, ...ecoutes().flatMap(s => [...texte(s), 0])])); }
       else if (type === 9) {
         if (corps.slice(2).some(x => x & 128)) return perdu();
         clearTimeout(garde); ouvert = dejaOuvert = codeFixe = true; essais = 0;
@@ -76,13 +78,13 @@ function ouvrir({ code = null, hote: reprise = false, recu, etat = () => {} }) {
         const l = (corps[0] << 8) + corps[1]; let objet;
         if (corps.length - l - 2 > MAX) continue;
         try { objet = JSON.parse(dec.decode(corps.slice(2 + l))); } catch (e) { continue; }
-        if (objet && typeof objet === 'object' && !Array.isArray(objet)) recu(objet);
+        if (objet && typeof objet === 'object' && !Array.isArray(objet)) recu(objet, boites ? dec.decode(corps.slice(2, 2 + l)).split('/').pop() : undefined);
       }
     }
   }
-  function envoyer(objet) {
+  function envoyer(objet, boite) {
     if (!ouvert) return false;
-    brut(paquet(0x30, [...texte(sujet(moi)), ...enc.encode(JSON.stringify(objet))]));
+    brut(paquet(0x30, [...texte(boites ? boiteA(boite) : sujet(moi)), ...enc.encode(JSON.stringify(objet))]));
     return true;
   }
   function fermer() {

@@ -21,7 +21,7 @@ const el = (nom, texte = '', cls = '') => Object.assign(document.createElement(n
 /* ---------- Liaison ---------- */
 function ouvrir({ code = null, hote = true, robot = null, id = null }) {
   if (!robot && !Jeu.pseudo()) return Jeu.demanderPseudo(() => ouvrir({ code, hote, id })); // les autres le verront dans le salon
-  $('qr').hidden = $('robots').hidden = true;
+  $('qr').hidden = $('robots').hidden = $('amis').hidden = true;
   Jeu.accueil(); // ferme aussi un défi précédent
   S.phase = 'duel';
   D = S.duel = { ...VIDE, phase: 'connexion', role: hote ? 'h' : 'i', code };
@@ -60,7 +60,7 @@ const oublierSalon = () => { try { sessionStorage.removeItem('quipasse_salon'); 
 const identifiant = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => (x % 36).toString(36)).join('');
 
 /* ---------- Messages ---------- */
-// t : 'e' état complet, 'p' mesure d'horloge, 'o' sa réponse, 'x' refus d'entrer. Seul l'hôte envoie `js`, la liste des joueurs.
+// t : 'e' état complet, 'p' mesure d'horloge, 'o' sa réponse, 'x' refus d'entrer, 'a' demande d'ami (js/amis.js). Seul l'hôte envoie `js`, la liste des joueurs.
 function message() {
   const m = D.moi, o = { t: 'e', v: VERSION, id: P.id, k: ++P.k, m: P.m, nom: m.nom, te: Jeu.garage.coder(m.tenue), d: P.d ?? null, r: m.pret,
     s: m.score, l: m.lives, n: m.niveau, q: m.numero, mi: m.minis, ko: m.ko, f: m.fin, ab: m.abandon, rev: m.revanche };
@@ -91,6 +91,7 @@ function recu(o) {
     else if (D.role === 'h' && Number.isFinite(o.p) && trouver(o.id)) P.relais.envoyer({ t: 'o', id: P.id, pour: o.id, p: o.p, h: now() });
     return;
   }
+  if (o.t === 'a') { if (o.pour === P.id && trouver(o.id)) Jeu.amis.message(o, trouver(o.id)); return; } // devenir amis
   const dehors = ['connexion', 'salon'].includes(D.phase);
   if (o.t === 'x') {
     if (D.role === 'i' && o.pour === P.id && !P.admis && dehors) erreur(o.c === 'encours' ? 'La partie a déjà commencé. Demande un nouveau code, ou crée le tien.' : 'Ce salon est complet : 4 joueurs au plus. Demande un nouveau code, ou crée le tien.');
@@ -120,7 +121,7 @@ function ancienne(o) {
 function accueillir(o) {
   if (o.x === true) return false;
   if (D.phase !== 'salon' || D.joueurs.length >= PLACES) { P.relais.envoyer({ t: 'x', id: P.id, pour: o.id, c: D.phase === 'salon' ? 'plein' : 'encours' }); return false; }
-  D.joueurs.push(joueur(o.id)); $('qr').hidden = true; $('duelMsg').textContent = '';
+  D.joueurs.push(joueur(o.id)); $('qr').hidden = $('amis').hidden = true; $('duelMsg').textContent = '';
   if (P.robot) { manche(1); return true; }
   [660, 880].forEach((f, i) => note(f, i * 0.09, 0.14, 0.18)); vibrer(40); informer();
   return true;
@@ -190,7 +191,7 @@ function demarrer() { caler(); D.phase = 'decompte'; $('hint').textContent = '';
 
 /* ---------- Déroulement ---------- */
 function manche(m) {
-  nettoyer(); if (!P.robot) oublierSalon();
+  nettoyer(); Jeu.amis?.rappeler(); if (!P.robot) oublierSalon();
   D.joueurs = D.joueurs.filter(j => !j.parti); for (const j of D.joueurs) Object.assign(j, neuf(), { vues: now() });
   Object.assign(P, { m, d: null, t0: null, commence: now(), propose: 0, essais: 0, chiffre: null, essaiFini: false, visible: 0, parti: false, motif: '', mini: null, tombe: false, vu: false, compte: false });
   Object.assign(D, { phase: 'echauffement', resultat: null });
@@ -259,7 +260,7 @@ function tic() {
   const t = now();
   if (t - P.battement > 3000 && ['connexion', 'salon'].includes(D.phase)) for (const j of D.joueurs) j.vues = t; // le téléphone sortait de veille : les autres sont peut-être toujours là
   P.battement = t;
-  informer(); sonder(); Jeu.pas();
+  informer(); sonder(); Jeu.pas(); Jeu.amis?.tic();
   if (!P || !['connexion', 'salon'].includes(D.phase)) return;
   if (D.role === 'h') for (const j of autres()) if (t - j.vues > PARTI) depart(j); // il reviendra tout seul s'il est encore là
   const seul = D.joueurs.length < 2, hote = trouver(P.hote);
@@ -360,7 +361,7 @@ function quitter() {
   fermer();
 }
 function fermer() {
-  clearInterval(P.tic);
+  clearInterval(P.tic); Jeu.amis?.annuler();
   if (P.relais) P.relais.fermer();
   Jeu.manches.arreter();
   P = D = S.duel = null; S.essai = false;
@@ -405,7 +406,7 @@ function afficherSalon() {
   $('duelTitre').textContent = salle ? 'LE SALON' : 'DÉFIE TES POTES';
   const code = hote && !pret ? '····' : D.code;
   if ($('duelCode').textContent !== code) $('duelCode').textContent = code;
-  $('duelCopier').disabled = $('duelPartager').disabled = $('duelQr').disabled = !pret;
+  $('duelCopier').disabled = $('duelPartager').disabled = $('duelQr').disabled = $('duelAmis').disabled = !pret;
   const attendus = l.filter(j => !j.pret || j !== D.moi && muet(j)), chef = trouver(P.hote);
   $('duelInfo').textContent = coupe ? 'Connexion coupée, on la rétablit…'
     : salle ? hote ? attendus.length ? libres ? `Encore ${libres} place${libres > 1 ? 's' : ''} : envoie le code à tes potes.` : 'Le salon est complet !' : 'Tout le monde est prêt : à toi de lancer !'
@@ -416,14 +417,17 @@ function afficherSalon() {
   go.disabled = hote && attendus.length > 0; go.classList.toggle('sec', !hote && D.moi.pret);
   go.textContent = hote ? attendus.length ? `ON ATTEND ${(attendus.length > 1 ? attendus.length + ' joueurs' : nomDe(attendus[0])).toUpperCase()}` : `LANCER À ${l.length}` : D.moi.pret ? 'PRÊT ✓ (ANNULER)' : 'JE SUIS PRÊT';
   // Les cartes ne sont refaites que si quelque chose change.
-  const cartes = l.map((j, i) => [nomDe(j), Jeu.garage.coder(j.tenue), i === 0, j === D.moi, j !== D.moi && muet(j) ? '…' : i === 0 ? 'crée la partie' : j.pret ? '✓ prêt' : 'pas prêt', j.pret && !(j !== D.moi && muet(j))]), signe = JSON.stringify([salle, cartes]);
+  const cartes = l.map((j, i) => [nomDe(j), Jeu.garage.coder(j.tenue), i === 0, j === D.moi, j !== D.moi && muet(j) ? '…' : i === 0 ? 'crée la partie' : j.pret ? '✓ prêt' : 'pas prêt', j.pret && !(j !== D.moi && muet(j)), salle && j !== D.moi ? Jeu.amis?.lienDe(j.id) : null]), signe = JSON.stringify([salle, cartes]);
   if (signe === P.carte) return;
   P.carte = signe;
   $('duelGens').replaceChildren(...Array.from({ length: PLACES }, (_, i) => {
     const j = l[i], li = el('li', '', j ? cartes[i][5] ? 'pret' : '' : 'vide');
     if (!j) { li.append(el('i', '+'), el('b', salle ? 'Place libre' : 'Libre')); return li; }
     const auto = el('i'); auto.innerHTML = Jeu.garage.image(j.tenue); // dessin de la maison : la tenue reçue a été triée dans les rayons du garage
-    li.append(auto, el('b', (i ? '' : '👑 ') + cartes[i][0] + (j === D.moi ? ' (toi)' : '')), el('small', cartes[i][4])); return li;
+    li.append(auto, el('b', (i ? '' : '👑 ') + cartes[i][0] + (j === D.moi ? ' (toi)' : '')), el('small', cartes[i][4] + (cartes[i][6] === 'ami' ? ' · 💜 ami' : '')));
+    const lien = cartes[i][6], b = { aucun: ['+ AMI', () => Jeu.amis.demander(j.id)], envoi: ['DEMANDÉ…'], calcul: ['DEMANDÉ…'], recue: ['ACCEPTER L’AMI', () => Jeu.amis.accepter(j.id)] }[lien];
+    if (b) { const e = el('button', b[0], lien); e.disabled = !b[1]; e.onclick = b[1]; li.append(e); }
+    return li;
   }));
 }
 $('duelGo').onclick = () => {
@@ -714,7 +718,7 @@ function relaisRobot({ recu, etat }) {
 }
 
 /* ---------- Démarrage ---------- */
-Jeu.duel = { quitter, avancer, informer, essai, ko, sortie, abandonner, limite: () => limiteDuel(S.score, tempsJeu(now() - P.t0) / 1000) };
+Jeu.duel = { rafraichir: () => afficherSalon(), salon: () => P && P.relais && !P.robot ? { id: P.id, code: D.code, ouvert: D.phase === 'salon', joueurs: autres(), envoyer: o => P.relais.envoyer({ ...o, id: P.id }) } : null, quitter, avancer, informer, essai, ko, sortie, abandonner, limite: () => limiteDuel(S.score, tempsJeu(now() - P.t0) / 1000) };
 // Mode validation : montre la fin d'un défi sans jouer. Rien n'est gardé.
 function apercu(resultat) {
   quitter(); Jeu.nouvellePartie(0); Jeu.stopper();
